@@ -6,7 +6,7 @@ import { defineConfig } from '@playwright/test';
 dns.setDefaultResultOrder('ipv4first');
 
 const TENANT_HOST_RESOLVER =
-  'MAP fundacionaltius.localhost 127.0.0.1,MAP homelessentrepreneur.localhost 127.0.0.1';
+  'MAP fundacionaltius.localhost 127.0.0.1,MAP homelessentrepreneur.localhost 127.0.0.1,MAP shiftcitizen.localhost 127.0.0.1';
 
 export default defineConfig({
   testDir: './e2e',
