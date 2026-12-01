@@ -151,6 +151,9 @@ export async function loginAsBrowser(
  * (e.g. http://fundacionaltius.localhost:3000) and pins the session cookies to
  * that host. Use for tenant-scoped modules (comandero is Altius-only) so the
  * browser's tenant matches the host under test, not the localhost fallback.
+ *
+ * Retries ECONNRESET and empty Set-Cookie (Next-dev under parallel workers /
+ * serial user switches that poison CSRF).
  */
 export async function loginAsBrowserOnHost(
   page: Page,
@@ -159,38 +162,129 @@ export async function loginAsBrowserOnHost(
   password: string,
 ): Promise<void> {
   const host = new URL(origin).hostname; // e.g. "fundacionaltius.localhost"
+  let lastError: Error | null = null;
 
-  const loginRes = await page.request.post(`${origin}/api/auth/login`, { data: { email, password } });
-  if (!loginRes.ok()) throw new Error(`login on ${host} failed: ${loginRes.status()}`);
-  const loginData = await loginRes.json();
-  if (!loginData?.authToken || !loginData.user) throw new Error(`login on ${host} returned no token/user`);
+  for (let outer = 1; outer <= 3; outer++) {
+    try {
+      // Drop prior host cookies so serial suites that switch users/tenants don't
+      // poison NextAuth CSRF/callback (empty Set-Cookie on session-token).
+      await page.context().clearCookies();
 
-  const csrfRes = await page.request.get(`${origin}/api/auth/csrf`);
-  const nextAuthCsrf = (await csrfRes.json()).csrfToken as string | undefined;
-  if (!nextAuthCsrf) throw new Error(`NextAuth CSRF fetch failed on ${host}`);
+      let loginData: {
+        authToken?: string;
+        csrfToken?: string;
+        user?: {
+          email?: string;
+          display_name?: string;
+          name?: string;
+          role?: string;
+          user_type?: string;
+          user_id?: string;
+          id?: string;
+        };
+      } | null = null;
 
-  const user = loginData.user;
-  const authRes = await page.request.post(`${origin}/api/auth/callback/credentials`, {
-    form: {
-      csrfToken: nextAuthCsrf,
-      email: user.email || email,
-      name: user.display_name || user.name || email,
-      role: user.role || '',
-      user_type: user.user_type || '',
-      user_id: user.user_id || user.id || '',
-      authToken: loginData.authToken,
-      json: 'true',
-    },
-  });
-  const raw = setCookieValues(authRes);
-  const match = raw.match(/next-auth\.session-token=([^;]+)/);
-  if (!match) throw new Error(`No next-auth.session-token in Set-Cookie on ${host}: ${raw}`);
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const loginRes = await page.request.post(`${origin}/api/auth/login`, {
+            data: { email, password },
+          });
+          if (loginRes.ok()) {
+            loginData = await loginRes.json();
+            if (loginData?.authToken && loginData?.user) break;
+          } else {
+            lastError = new Error(`login on ${host} failed: ${loginRes.status()}`);
+          }
+        } catch (err) {
+          lastError = err instanceof Error ? err : new Error(String(err));
+        }
+        if (attempt < 3) await sleep(1000 * attempt);
+      }
+      if (!loginData?.authToken || !loginData.user) {
+        throw lastError ?? new Error(`login on ${host} returned no token/user after retries`);
+      }
 
-  await page.context().addCookies([
-    { name: 'next-auth.session-token', value: match[1], domain: host, path: '/', httpOnly: true },
-    { name: 'auth_token', value: loginData.authToken, domain: host, path: '/', httpOnly: true },
-    ...(loginData.csrfToken ? [{ name: 'csrf_token', value: loginData.csrfToken, domain: host, path: '/' }] : []),
-  ]);
+      let nextAuthCsrf: string | undefined;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const csrfRes = await page.request.get(`${origin}/api/auth/csrf`);
+          if (csrfRes.ok()) {
+            nextAuthCsrf = (await csrfRes.json()).csrfToken as string | undefined;
+            if (nextAuthCsrf) break;
+          }
+        } catch (err) {
+          lastError = err instanceof Error ? err : new Error(String(err));
+        }
+        if (attempt < 3) await sleep(1000 * attempt);
+      }
+      if (!nextAuthCsrf) {
+        throw lastError ?? new Error(`NextAuth CSRF fetch failed on ${host} after retries`);
+      }
+
+      const user = loginData.user;
+      let authRes: Awaited<ReturnType<typeof page.request.post>> | null = null;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          // Fresh CSRF each callback attempt — stale token → empty Set-Cookie.
+          if (attempt > 1) {
+            const csrfRes = await page.request.get(`${origin}/api/auth/csrf`);
+            if (csrfRes.ok()) {
+              nextAuthCsrf = (await csrfRes.json()).csrfToken as string | undefined;
+            }
+            if (!nextAuthCsrf) throw new Error(`CSRF refresh failed on ${host}`);
+          }
+          authRes = await page.request.post(`${origin}/api/auth/callback/credentials`, {
+            form: {
+              csrfToken: nextAuthCsrf,
+              email: user.email || email,
+              name: user.display_name || user.name || email,
+              role: user.role || '',
+              user_type: user.user_type || '',
+              user_id: user.user_id || user.id || '',
+              authToken: loginData.authToken,
+              json: 'true',
+            },
+          });
+          const raw = setCookieValues(authRes);
+          const match = raw.match(/next-auth\.session-token=([^;]+)/);
+          if (match) {
+            await page.context().addCookies([
+              {
+                name: 'next-auth.session-token',
+                value: match[1],
+                domain: host,
+                path: '/',
+                httpOnly: true,
+              },
+              {
+                name: 'auth_token',
+                value: loginData.authToken,
+                domain: host,
+                path: '/',
+                httpOnly: true,
+              },
+              ...(loginData.csrfToken
+                ? [{ name: 'csrf_token', value: loginData.csrfToken, domain: host, path: '/' }]
+                : []),
+            ]);
+            return;
+          }
+          lastError = new Error(`No next-auth.session-token in Set-Cookie on ${host}: ${raw}`);
+          authRes = null;
+        } catch (err) {
+          lastError = err instanceof Error ? err : new Error(String(err));
+          authRes = null;
+        }
+        if (attempt < 3) await sleep(1000 * attempt);
+      }
+      throw lastError ?? new Error(`credentials callback failed on ${host} after retries`);
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+      if (outer < 3) await sleep(1000 * outer);
+    }
+  }
+
+  throw lastError ?? new Error(`loginAsBrowserOnHost failed on ${host} for ${email}`);
 }
 
 export async function loginAs(

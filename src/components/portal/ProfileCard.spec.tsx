@@ -2,6 +2,11 @@ import { render, screen } from "@testing-library/react";
 import { ProfileCard } from "./ProfileCard";
 import { TestProviders } from '@/app/test-utils';
 
+jest.mock('@/components/campus/CampusChangeRoleSelect', () => ({
+  __esModule: true,
+  default: () => <div data-testid="campus-change-role-select">Tu rol en el cambio social</div>,
+}));
+
 const mockProfile = {
   level: "gold",
   totalPoints: 1500,

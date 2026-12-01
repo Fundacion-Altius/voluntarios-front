@@ -8,10 +8,16 @@ import type { NavGroup } from '@/components/navigation/GroupedNav';
 
 type T = (key: string) => string;
 
+export type AdminNavOptions = {
+  /** Altius-only training simulator. Default false (hidden on ISC / other tenants). */
+  includeComandero?: boolean;
+};
+
 /** Admin navigation, grouped by category. Routes are unchanged. */
-export function adminNavGroups(t: T): { pinned: NavGroup; groups: NavGroup[] } {
+export function adminNavGroups(t: T, opts: AdminNavOptions = {}): { pinned: NavGroup; groups: NavGroup[] } {
   const g = (k: string) => t(`groups.${k}`);
   const i = (k: string) => t(`items.${k}`);
+  const includeComandero = opts.includeComandero === true;
   return {
     pinned: {
       id: 'inicio', label: g('inicio'), items: [
@@ -34,7 +40,9 @@ export function adminNavGroups(t: T): { pinned: NavGroup; groups: NavGroup[] } {
         { href: '/admin/asistencia', label: i('asistencia'), icon: ListChecks },
         { href: '/admin/scanner', label: i('escaner'), icon: Scan },
         { href: '/admin/cursos', label: i('cursos'), icon: BookOpen },
-        { href: '/admin/comandero', label: i('comandero'), icon: UtensilsCrossed },
+        ...(includeComandero
+          ? [{ href: '/admin/comandero', label: i('comandero'), icon: UtensilsCrossed }]
+          : []),
         { href: '/admin/encuestas', label: i('encuestas'), icon: ClipboardList },
       ] },
       { id: 'personas', label: g('personas'), items: [

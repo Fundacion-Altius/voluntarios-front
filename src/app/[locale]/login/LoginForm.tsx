@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Link } from '@/i18n/navigation';
 import { getCSRFTokenFromCookie } from '@/app/utils';
 import { parseTenantSlugFromHost, isAuthHost, getAuthHost } from '@/lib/tenantHost';
+import { fetchTenantOrgName, orgNameForTenantSlug } from './loginTenantBrand';
 
 export function LoginForm({ hasGoogle, hasAzure }: { hasGoogle: boolean; hasAzure: boolean }) {
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -33,6 +34,7 @@ export function LoginForm({ hasGoogle, hasAzure }: { hasGoogle: boolean; hasAzur
   // Detect current host and tenant
   const [currentHost, setCurrentHost] = useState('');
   const [tenantSlug, setTenantSlug] = useState<string | null>(null);
+  const [tenantOrgName, setTenantOrgName] = useState('Fundación Altius');
   const [isOnAuthHost, setIsOnAuthHost] = useState(false);
 
   useEffect(() => {
@@ -42,6 +44,12 @@ export function LoginForm({ hasGoogle, hasAzure }: { hasGoogle: boolean; hasAzur
       const { slug } = parseTenantSlugFromHost(host);
       setTenantSlug(slug);
       setIsOnAuthHost(isAuthHost(host));
+      setTenantOrgName(orgNameForTenantSlug(slug));
+      if (slug) {
+        void fetchTenantOrgName(slug).then((name) => {
+          if (name) setTenantOrgName(name);
+        });
+      }
     }
   }, []);
 
@@ -130,13 +138,35 @@ export function LoginForm({ hasGoogle, hasAzure }: { hasGoogle: boolean; hasAzur
     }
   };
 
+  // Tenant marks under public/tenants/… (ShiftCitizen wordmark; ISC favicon seed).
+  const logoSrc =
+    tenantSlug === 'shiftcitizen'
+      ? '/tenants/shiftcitizen/logo.svg'
+      : tenantSlug === 'impactsocialcup'
+        ? '/tenants/impactsocialcup/logo.png'
+        : '/logo.png';
+  const logoSize =
+    tenantSlug === 'impactsocialcup'
+      ? { width: 160, height: 160 }
+      : tenantSlug === 'shiftcitizen'
+        ? { width: 320, height: 48 }
+        : { width: 400, height: 100 };
+
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-4">
-      <Image alt="logo" src="/logo.png" width={400} height={100} className="logo" priority />
+      <Image
+        alt="logo"
+        src={logoSrc}
+        width={logoSize.width}
+        height={logoSize.height}
+        className="logo object-contain"
+        priority
+        unoptimized={logoSrc.endsWith('.svg')}
+      />
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <CardTitle>{t('titulo')}</CardTitle>
-          <CardDescription>{t('subtitulo')}</CardDescription>
+          <CardDescription>{t('subtitulo', { org: tenantOrgName })}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col items-center gap-4">
           {(error || credError) && (

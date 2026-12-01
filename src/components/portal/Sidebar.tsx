@@ -1,8 +1,9 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import { CollapsibleSidebarShell } from '@/components/navigation/CollapsibleSidebarShell';
 import { GroupedNav } from '@/components/navigation/GroupedNav';
+import { isComanderoTenantHost } from '@/lib/comanderoTenant';
+import { useTranslations } from 'next-intl';
 import { portalNavGroups } from './portalNav';
 
 interface SidebarProps {
@@ -15,7 +16,7 @@ interface SidebarProps {
 export default function Sidebar({ userName, userEmail, onLogout, onNavigate }: SidebarProps) {
   const t = useTranslations('portal.nav');
   const tSide = useTranslations('portal.sidebar');
-  const { pinned, groups } = portalNavGroups(tSide);
+  const { pinned, groups } = portalNavGroups(tSide, { includeComandero: isComanderoTenantHost() });
 
   return (
     <CollapsibleSidebarShell

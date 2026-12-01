@@ -1,20 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AdminStepper, type AdminStep } from '@/modules/comandero/components/admin/AdminStepper';
 import { LiveSession } from '@/modules/comandero/components/admin/LiveSession';
 import { MenuCard } from '@/modules/comandero/components/admin/MenuCard';
 import { NextStepCard } from '@/modules/comandero/components/admin/NextStepCard';
 import { StartSessionForm } from '@/modules/comandero/components/admin/StartSessionForm';
 import { SummaryCard } from '@/modules/comandero/components/admin/SummaryCard';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useRouter } from '@/i18n/navigation';
+import { isComanderoTenantHost } from '@/lib/comanderoTenant';
 import { comanderoApi } from '@/modules/comandero/api';
 import type { SessionSummary } from '@/modules/comandero/types';
 import { useComanderoFloor } from '@/modules/comandero/useComandero';
+import { useTranslations } from 'next-intl';
+import { useEffect, useState } from 'react';
 
 export default function ComanderoAdminPage() {
   const t = useTranslations('comandero.admin');
+  const router = useRouter();
   const [step, setStep] = useState<AdminStep>('carta');
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [summary, setSummary] = useState<SessionSummary | null>(null);
@@ -22,9 +25,17 @@ export default function ComanderoAdminPage() {
   const { floor, refresh } = useComanderoFloor(sessionId);
 
   useEffect(() => {
+    if (!isComanderoTenantHost()) {
+      router.replace('/admin/dashboard');
+    }
+  }, [router]);
+
+  useEffect(() => {
     if (summary) setStep('cierre');
     else if (sessionId) setStep('sala');
   }, [sessionId, summary]);
+
+  if (!isComanderoTenantHost()) return null;
 
   const start = async (label: string) => {
     setBusy(true);

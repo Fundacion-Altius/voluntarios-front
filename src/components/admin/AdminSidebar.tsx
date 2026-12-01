@@ -1,8 +1,9 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import { CollapsibleSidebarShell } from '@/components/navigation/CollapsibleSidebarShell';
 import { GroupedNav } from '@/components/navigation/GroupedNav';
+import { isComanderoTenantHost } from '@/lib/comanderoTenant';
+import { useTranslations } from 'next-intl';
 import { adminNavGroups } from './adminNav';
 
 interface AdminSidebarProps {
@@ -17,7 +18,7 @@ interface AdminSidebarProps {
 export default function AdminSidebar({ userName, userEmail, onLogout, onNavigate, initialGroup }: AdminSidebarProps) {
   const t = useTranslations('admin.sidebar');
   const tNav = useTranslations('admin.nav');
-  const { pinned, groups } = adminNavGroups(t);
+  const { pinned, groups } = adminNavGroups(t, { includeComandero: isComanderoTenantHost() });
 
   return (
     <CollapsibleSidebarShell

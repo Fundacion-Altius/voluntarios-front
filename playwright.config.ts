@@ -6,7 +6,7 @@ import { defineConfig } from '@playwright/test';
 dns.setDefaultResultOrder('ipv4first');
 
 const TENANT_HOST_RESOLVER =
-  'MAP fundacionaltius.localhost 127.0.0.1,MAP homelessentrepreneur.localhost 127.0.0.1';
+  'MAP fundacionaltius.localhost 127.0.0.1,MAP homelessentrepreneur.localhost 127.0.0.1,MAP impactsocialcup.localhost 127.0.0.1';
 
 export default defineConfig({
   testDir: './e2e',
@@ -26,8 +26,11 @@ export default defineConfig({
   webServer: {
     command: 'pnpm dev',
     url: 'http://localhost:3000',
+    // Reuse a healthy front on :3000. If a broken/orphan Next is bound there,
+    // Playwright tries to spawn another `pnpm dev` → EADDRINUSE → "exited early".
     reuseExistingServer: !process.env.CI,
-    timeout: 120000,
+    // Cold start after `rm -rf .next` regularly exceeds 2 minutes.
+    timeout: 180000,
   },
   projects: [
     {
@@ -38,7 +41,13 @@ export default defineConfig({
           args: [`--host-resolver-rules=${TENANT_HOST_RESOLVER}`],
         },
       },
-      testIgnore: ['**/02-login-diagnostic.spec.ts', '**/08-real-flow.spec.ts', '**/26-video-*.spec.ts'],
+      testIgnore: [
+        '**/02-login-diagnostic.spec.ts',
+        '**/08-real-flow.spec.ts',
+        '**/26-video-*.spec.ts',
+        '**/40-retos-local-docker.spec.ts',
+        '**/41-retos-exceptions-local-docker.spec.ts',
+      ],
     },
     {
       name: 'real-api',
@@ -64,6 +73,25 @@ export default defineConfig({
         },
       },
       testMatch: '**/26-video-*.spec.ts',
+      retries: 1,
+    },
+    {
+      name: 'local:docker',
+      use: {
+        browserName: 'chromium',
+        baseURL: 'http://impactsocialcup.localhost:3000',
+        launchOptions: {
+          args: [`--host-resolver-rules=${TENANT_HOST_RESOLVER}`],
+        },
+      },
+      testMatch: [
+        '**/40-retos-local-docker.spec.ts',
+        '**/41-retos-exceptions-local-docker.spec.ts',
+        '**/campus-v2-primary.spec.ts',
+        '**/campus-v2-exceptions.spec.ts',
+      ],
+      // One worker: parallel files hammer NextAuth login → ECONNRESET / empty session Set-Cookie.
+      workers: 1,
       retries: 1,
     },
   ],

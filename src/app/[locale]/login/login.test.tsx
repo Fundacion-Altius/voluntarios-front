@@ -648,7 +648,7 @@ describe('LoginPage', () => {
       mockSearchParams = new URLSearchParams('error=AccessDenied');
 
       render(<TestProviders><LoginPage /></TestProviders>);
-      expect(screen.getByText('Solo se permiten correos @fundacionaltius.org')).toBeInTheDocument();
+      expect(screen.getByText('Tu correo no está autorizado en este espacio.')).toBeInTheDocument();
     });
 
     it('shows generic auth error message for other error params', () => {

@@ -267,14 +267,14 @@
   },
   "login": {
     "titulo": "Sign in",
-    "subtitulo": "Access your Fundación Altius account",
+    "subtitulo": "Sign in with your {org} account",
     "placeholderEmail": "Email",
     "placeholderContrasena": "Password",
     "olvidasteContrasena": "Forgot your password?",
     "iniciarSesion": "Sign in",
     "iniciando": "Signing in...",
     "o": "Or",
-    "errorAccessDenied": "Only @fundacionaltius.org emails are allowed",
+    "errorAccessDenied": "Your email is not authorized for this workspace.",
     "errorAutenticacion": "Authentication error. Please try again.",
     "errorCredenciales": "Invalid email or password",
     "errorConexion": "Connection error. Please try again.",
@@ -2187,7 +2187,22 @@
       "sinResultados": "No matching volunteers",
       "porHacer": "To do",
       "enProgreso": "In progress",
-      "revision": "Review"
+      "revision": "Review",
+      "campusPhases": {
+        "title": "Campus project phases",
+        "advanceTo": "Advance to {phase}",
+        "bucket": {
+          "definicion": "Definition",
+          "ejecucion": "Execution / orchestration",
+          "cierre": "Close-out"
+        },
+        "phases": {
+          "initiate": "Initiate the project",
+          "make_plan": "Make a plan",
+          "execute": "Execute and complete tasks",
+          "close_out": "Close out the project"
+        }
+      }
     },
     "nuevoProyecto": {
       "titulo": "New Project",
@@ -2690,6 +2705,147 @@
         "body": "When the menu is ready, open the service. Students will see it by name — no codes.",
         "footnote": "Only the teacher can edit the menu or open/close the service.",
         "goSala": "Go to live floor →"
+      }
+    }
+  },
+  "retos": {
+    "loading": "Loading…",
+    "error": "Could not load the information.",
+    "errorGuardar": "Could not save. Check the data and try again.",
+    "errorAccion": "Could not complete the action.",
+    "disabled": "The community challenges module is not enabled in this space.",
+    "nav": {
+      "aria": "Challenges navigation",
+      "retos": "Community challenges",
+      "listado": "Challenges",
+      "dashboard": "Tracking",
+      "volverReto": "Back to challenge"
+    },
+    "listado": {
+      "title": "Community challenges",
+      "subtitle": "Challenges proposed by the community and mixed teams working on solutions.",
+      "nuevoTitle": "New challenge",
+      "tituloPlaceholder": "Challenge title",
+      "descripcionPlaceholder": "Challenge description",
+      "origenComunitario": "Proposed by the community",
+      "crear": "Create challenge",
+      "vacio": "No challenges yet.",
+      "origenBadge": "Community origin",
+      "verDetalle": "View details",
+      "nuevoToggle": "New challenge",
+      "demoBadge": "Demo"
+    },
+    "detalle": {
+      "forbidden": "You do not have permission for this action.",
+      "abrirProyecto": "Open Campus project",
+      "avanzarA": "Advance to {estado}",
+      "equiposTitle": "Teams",
+      "equipoNombre": "Team name",
+      "equipoDescripcion": "Description (optional)",
+      "crearEquipo": "Create team",
+      "equiposVacio": "No teams yet.",
+      "nuevaSolucion": "Propose solution",
+      "solucionesTitle": "Solutions",
+      "solucionesVacio": "No solutions yet.",
+      "responsable": "Owner",
+      "surveyLinked": "Community Voice survey linked",
+      "surveyNotLinked": "No Community Voice survey",
+      "vincularSurvey": "Link survey",
+      "evaluar": "Evaluate with Klaruk",
+      "nuevoCompromiso": "Add commitment",
+      "evaluacionTitle": "Evaluation",
+      "total": "Total",
+      "rubrica": "rubric",
+      "pendiente": "pending",
+      "vozPending": "Community Voice pending ({count} responses).",
+      "forceClosed": "Force-closed: {reason}",
+      "aceptar": "Accept evaluation",
+      "forceMotivo": "Reason for force-close",
+      "forzarCierre": "Force close",
+      "compromisosTitle": "Commitments"
+    },
+    "solucion": {
+      "title": "New solution",
+      "retoId": "Challenge ID",
+      "equipoId": "Team ID",
+      "problema": "Problem addressed",
+      "descripcion": "Description",
+      "comoSeImplementa": "How it is implemented",
+      "composicion": "Team composition",
+      "plan": "Next step plan",
+      "responsable": "Owner",
+      "guardar": "Save solution"
+    },
+    "compromiso": {
+      "title": "New commitment",
+      "solucionId": "Solution ID",
+      "responsableEntidad": "Owner / organization",
+      "contacto": "Contact",
+      "fecha": "Commitment date",
+      "guardar": "Save commitment"
+    },
+    "dashboard": {
+      "title": "Challenge tracking",
+      "subtitle": "Ranking, progress and pending surveys.",
+      "completionTitle": "Progress",
+      "solucionesEntregadas": "Solutions delivered",
+      "compromisosCumplidos": "Commitments fulfilled",
+      "meansTitle": "Mean per criterion",
+      "rankingTitle": "Solution ranking",
+      "rankingVacio": "No accepted evaluations yet.",
+      "colSolucion": "Solution",
+      "colTotal": "Total",
+      "surveysPendingTitle": "Pending surveys",
+      "surveysPendingVacio": "No pending surveys.",
+      "respuestas": "{count} responses"
+    },
+    "estados": {
+      "propuesto": "Proposed",
+      "en_progreso": "In progress",
+      "resuelto": "Resolved",
+      "archivado": "Archived",
+      "borrador": "Draft",
+      "entregada": "Delivered",
+      "aceptada": "Accepted",
+      "pendiente": "Pending",
+      "cumplido": "Fulfilled",
+      "en_curso": "In progress"
+    },
+    "criterios": {
+      "impacto": "Impact",
+      "innovacion": "Innovation",
+      "viabilidad": "Feasibility",
+      "equipo": "Team",
+      "comunicacion": "Communication",
+      "voz_pueblo": "Community voice"
+    },
+    "ciclo": {
+      "aria": "Challenge cycle",
+      "reto": "Challenge",
+      "equipo": "Team",
+      "solucion": "Solution",
+      "evaluacion": "Evaluation",
+      "compromiso": "Commitment"
+    }
+  },
+  "campus": {
+    "changeRole": {
+      "label": "Your role in social change",
+      "placeholder": "Choose a role",
+      "error": "Could not save the role",
+      "roles": {
+        "mobilizer": "Mobilizer",
+        "innovator": "Innovator",
+        "orchestrator": "Orchestrator"
+      }
+    },
+    "mandatoryCourses": {
+      "title": "Mandatory courses before orchestrating",
+      "subtitle": "Complete Design Thinking and Social change to move to Execute.",
+      "open": "Go to courses",
+      "items": {
+        "designThinking": "Design Thinking for impact entrepreneurs",
+        "cambioSocial": "Social change: mobilize, innovate or coordinate"
       }
     }
   }

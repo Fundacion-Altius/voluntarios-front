@@ -1,11 +1,12 @@
 'use client';
 
+import CampusChangeRoleSelect from '@/components/campus/CampusChangeRoleSelect';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { getApiBaseUrl } from '@/lib/apiUrl';
 import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
-import { getApiBaseUrl } from '@/lib/apiUrl';
 
 const API_URL = getApiBaseUrl();
 
@@ -77,6 +78,9 @@ export function ProfileCard({ profile }: ProfileCardProps) {
         <div className="mt-4 flex gap-2">
           <Button size="sm" onClick={handleCertificate}>{t('descargarCertificado')}</Button>
           <Button size="sm" variant="outline" onClick={handleShareCard}>{t('compartirTarjeta')}</Button>
+        </div>
+        <div className="mt-6 border-t border-border pt-4">
+          <CampusChangeRoleSelect />
         </div>
       </CardContent>
     </Card>

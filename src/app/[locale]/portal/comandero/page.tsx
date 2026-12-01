@@ -1,18 +1,20 @@
 "use client";
 
-import { ChefHat, type LucideIcon, RefreshCw, Utensils, Wine } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
 import { DemoDataBadge } from "@/components/DemoDataBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useRouter } from "@/i18n/navigation";
+import { isComanderoTenantHost } from "@/lib/comanderoTenant";
 import { isDemoServiceLabel } from "@/lib/demoData";
 import { StationView } from "@/modules/comandero/components/StationView";
 import { WaiterView } from "@/modules/comandero/components/WaiterView";
 import { formatClock } from "@/modules/comandero/money";
 import type { OpenSession } from "@/modules/comandero/types";
 import { useComanderoOpenSessions } from "@/modules/comandero/useComandero";
+import { ChefHat, type LucideIcon, RefreshCw, Utensils, Wine } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
 
 type Role = "camarero" | "cocina" | "barra";
 
@@ -93,12 +95,21 @@ function ServicePicker({
 
 export default function ComanderoPortalPage() {
   const t = useTranslations("comandero.portal");
+  const router = useRouter();
   const { sessions, loaded, error, refresh } = useComanderoOpenSessions();
   const [sessionId, setSessionId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isComanderoTenantHost()) {
+      router.replace("/portal");
+    }
+  }, [router]);
 
   const joined = sessions.find((s) => s.id === sessionId) ?? null;
   // The teacher closed the service the student was in: say so instead of silently dropping them.
   const closedWhileInside = sessionId !== null && loaded && joined === null;
+
+  if (!isComanderoTenantHost()) return null;
 
   return (
     <div className="space-y-6 pb-32 md:pb-8" data-testid="comandero-portal">

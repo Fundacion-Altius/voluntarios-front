@@ -267,14 +267,14 @@
   },
   "login": {
     "titulo": "Iniciar sessió",
-    "subtitulo": "Accedeix amb el teu compte de Fundación Altius",
+    "subtitulo": "Accedeix amb el teu compte de {org}",
     "placeholderEmail": "Email",
     "placeholderContrasena": "Contrasenya",
     "olvidasteContrasena": "Has oblidat la contrasenya?",
     "iniciarSesion": "Iniciar sessió",
     "iniciando": "Iniciant sessió...",
     "o": "O",
-    "errorAccessDenied": "Només es permeten correus @fundacionaltius.org",
+    "errorAccessDenied": "El teu correu no està autoritzat en aquest espai.",
     "errorAutenticacion": "Error d'autenticació. Torna-ho a intentar.",
     "errorCredenciales": "Email o contrasenya invàlids",
     "errorConexion": "Error de connexió. Torna-ho a intentar.",
@@ -2187,7 +2187,22 @@
       "sinResultados": "No hi ha voluntaris que coincideixin",
       "porHacer": "Per fer",
       "enProgreso": "En progrés",
-      "revision": "Revisió"
+      "revision": "Revisió",
+      "campusPhases": {
+        "title": "Fases del projecte (Campus)",
+        "advanceTo": "Avançar a {phase}",
+        "bucket": {
+          "definicion": "Definició",
+          "ejecucion": "Execució / orquestració",
+          "cierre": "Tancament"
+        },
+        "phases": {
+          "initiate": "Iniciar el projecte",
+          "make_plan": "Fer un pla",
+          "execute": "Executar i completar tasques",
+          "close_out": "Tancar el projecte"
+        }
+      }
     },
     "nuevoProyecto": {
       "titulo": "Nou Projecte",
@@ -2690,6 +2705,147 @@
         "body": "Quan la carta estigui llesta, obre el servei. Els alumnes el veuran per nom, sense codis.",
         "footnote": "Només el docent pot editar la carta o obrir/tancar el servei.",
         "goSala": "Ves a la sala en viu →"
+      }
+    }
+  },
+  "retos": {
+    "loading": "Carregant…",
+    "error": "No s'ha pogut carregar la informació.",
+    "errorGuardar": "No s'ha pogut desar. Revisa les dades i torna-ho a provar.",
+    "errorAccion": "No s'ha pogut completar l'acció.",
+    "disabled": "El mòdul de reptes comunitaris no està actiu en aquest espai.",
+    "nav": {
+      "aria": "Navegació de reptes",
+      "retos": "Reptes comunitaris",
+      "listado": "Reptes",
+      "dashboard": "Seguiment",
+      "volverReto": "Tornar al repte"
+    },
+    "listado": {
+      "title": "Reptes comunitaris",
+      "subtitle": "Reptes proposats pel poble i equips mixtos que treballen en solucions.",
+      "nuevoTitle": "Nou repte",
+      "tituloPlaceholder": "Títol del repte",
+      "descripcionPlaceholder": "Descripció del repte",
+      "origenComunitario": "Proposat per la comunitat",
+      "crear": "Crear repte",
+      "vacio": "Encara no hi ha reptes.",
+      "origenBadge": "Origen comunitari",
+      "verDetalle": "Veure detall",
+      "nuevoToggle": "Nou repte",
+      "demoBadge": "Demo"
+    },
+    "detalle": {
+      "forbidden": "No tens permisos per a aquesta acció.",
+      "abrirProyecto": "Obrir projecte del Campus",
+      "avanzarA": "Avançar a {estado}",
+      "equiposTitle": "Equips",
+      "equipoNombre": "Nom de l'equip",
+      "equipoDescripcion": "Descripció (opcional)",
+      "crearEquipo": "Crear equip",
+      "equiposVacio": "Encara no hi ha equips.",
+      "nuevaSolucion": "Proposar solució",
+      "solucionesTitle": "Solucions",
+      "solucionesVacio": "Encara no hi ha solucions.",
+      "responsable": "Responsable",
+      "surveyLinked": "Enquesta Veu del poble vinculada",
+      "surveyNotLinked": "Sense enquesta Veu del poble",
+      "vincularSurvey": "Vincular enquesta",
+      "evaluar": "Avaluar amb Klaruk",
+      "nuevoCompromiso": "Afegir compromís",
+      "evaluacionTitle": "Avaluació",
+      "total": "Total",
+      "rubrica": "rúbrica",
+      "pendiente": "pendent",
+      "vozPending": "Veu del poble pendent ({count} respostes).",
+      "forceClosed": "Tancament forçat: {reason}",
+      "aceptar": "Acceptar avaluació",
+      "forceMotivo": "Motiu del tancament forçat",
+      "forzarCierre": "Forçar tancament",
+      "compromisosTitle": "Compromisos"
+    },
+    "solucion": {
+      "title": "Nova solució",
+      "retoId": "ID del repte",
+      "equipoId": "ID de l'equip",
+      "problema": "Problema abordat",
+      "descripcion": "Descripció",
+      "comoSeImplementa": "Com s'implementa",
+      "composicion": "Composició de l'equip",
+      "plan": "Pla del proper pas",
+      "responsable": "Responsable",
+      "guardar": "Desar solució"
+    },
+    "compromiso": {
+      "title": "Nou compromís",
+      "solucionId": "ID de la solució",
+      "responsableEntidad": "Responsable / entitat",
+      "contacto": "Contacte",
+      "fecha": "Data del compromís",
+      "guardar": "Desar compromís"
+    },
+    "dashboard": {
+      "title": "Seguiment de reptes",
+      "subtitle": "Rànquing, avanç i enquestes pendents.",
+      "completionTitle": "Avanç",
+      "solucionesEntregadas": "Solucions lliurades",
+      "compromisosCumplidos": "Compromisos complerts",
+      "meansTitle": "Mitjana per criteri",
+      "rankingTitle": "Rànquing de solucions",
+      "rankingVacio": "Encara no hi ha avaluacions acceptades.",
+      "colSolucion": "Solució",
+      "colTotal": "Total",
+      "surveysPendingTitle": "Enquestes pendents",
+      "surveysPendingVacio": "No hi ha enquestes pendents.",
+      "respuestas": "{count} respostes"
+    },
+    "estados": {
+      "propuesto": "Proposat",
+      "en_progreso": "En curs",
+      "resuelto": "Resolt",
+      "archivado": "Arxivat",
+      "borrador": "Esborrany",
+      "entregada": "Lliurada",
+      "aceptada": "Acceptada",
+      "pendiente": "Pendent",
+      "cumplido": "Complert",
+      "en_curso": "En curs"
+    },
+    "criterios": {
+      "impacto": "Impacte",
+      "innovacion": "Innovació",
+      "viabilidad": "Viabilitat",
+      "equipo": "Equip",
+      "comunicacion": "Comunicació",
+      "voz_pueblo": "Veu del poble"
+    },
+    "ciclo": {
+      "aria": "Cicle del repte",
+      "reto": "Repte",
+      "equipo": "Equip",
+      "solucion": "Solució",
+      "evaluacion": "Avaluació",
+      "compromiso": "Compromís"
+    }
+  },
+  "campus": {
+    "changeRole": {
+      "label": "El teu rol en el canvi social",
+      "placeholder": "Tria un rol",
+      "error": "No s'ha pogut desar el rol",
+      "roles": {
+        "mobilizer": "Mobilitzador",
+        "innovator": "Innovador",
+        "orchestrator": "Orquestrador"
+      }
+    },
+    "mandatoryCourses": {
+      "title": "Cursos obligatoris abans d'orquestrar",
+      "subtitle": "Completa Design Thinking i Canvi social per passar a Executar.",
+      "open": "Anar als cursos",
+      "items": {
+        "designThinking": "Design Thinking per a emprenedors d'impacte",
+        "cambioSocial": "Canvi social: mobilitzar, innovar o coordinar"
       }
     }
   }

@@ -16,11 +16,16 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const router = useRouter();
   const pathname = usePathname();
   const lgUp = useLgUp();
+  // Admins land on /admin by default, but Campus retos link into portal projects,
+  // cursos, and portal home (campus role on profile). Also video/chat/food/comandero.
   const isStaffAllowedPortal =
+    pathname === "/portal" ||
     (pathname?.includes("/portal/sala") ?? false) ||
     (pathname?.includes("/portal/mensajes") ?? false) ||
     (pathname?.includes("/portal/ayuda-alimentaria") ?? false) ||
-    (pathname?.includes("/portal/comandero") ?? false);
+    (pathname?.includes("/portal/comandero") ?? false) ||
+    (pathname?.includes("/portal/proyectos") ?? false) ||
+    (pathname?.includes("/portal/cursos") ?? false);
   const isProjectBoard = /\/portal\/proyectos\/(?!nuevo$|mensajes)[^/]+$/.test(pathname || "");
 
   useEffect(() => {

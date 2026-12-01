@@ -267,14 +267,14 @@
   },
   "login": {
     "titulo": "Iniciar sesión",
-    "subtitulo": "Accede con tu cuenta de Fundación Altius",
+    "subtitulo": "Accede con tu cuenta de {org}",
     "placeholderEmail": "Email",
     "placeholderContrasena": "Contraseña",
     "olvidasteContrasena": "¿Olvidaste tu contraseña?",
     "iniciarSesion": "Iniciar sesión",
     "iniciando": "Iniciando sesión...",
     "o": "O",
-    "errorAccessDenied": "Solo se permiten correos @fundacionaltius.org",
+    "errorAccessDenied": "Tu correo no está autorizado en este espacio.",
     "errorAutenticacion": "Error de autenticación. Inténtalo de nuevo.",
     "errorCredenciales": "Email o contraseña inválidos",
     "errorConexion": "Error de conexión. Inténtalo de nuevo.",
@@ -2187,7 +2187,22 @@
       "sinResultados": "No hay voluntarios que coincidan",
       "porHacer": "Por hacer",
       "enProgreso": "En progreso",
-      "revision": "Revisión"
+      "revision": "Revisión",
+      "campusPhases": {
+        "title": "Fases del proyecto (Campus)",
+        "advanceTo": "Avanzar a {phase}",
+        "bucket": {
+          "definicion": "Definición",
+          "ejecucion": "Ejecución / orquestación",
+          "cierre": "Cierre"
+        },
+        "phases": {
+          "initiate": "Iniciar el proyecto",
+          "make_plan": "Hacer un plan",
+          "execute": "Ejecutar y completar tareas",
+          "close_out": "Cerrar el proyecto"
+        }
+      }
     },
     "nuevoProyecto": {
       "titulo": "Nuevo Proyecto",
@@ -2690,6 +2705,147 @@
         "body": "Cuando la carta esté lista, abre el servicio. Los alumnos lo verán por nombre, sin códigos.",
         "footnote": "Solo el docente puede editar la carta o abrir/cerrar el servicio.",
         "goSala": "Ir a sala en vivo →"
+      }
+    }
+  },
+  "retos": {
+    "loading": "Cargando…",
+    "error": "No se pudo cargar la información.",
+    "errorGuardar": "No se pudo guardar. Revisa los datos e inténtalo de nuevo.",
+    "errorAccion": "No se pudo completar la acción.",
+    "disabled": "El módulo de retos comunitarios no está activo en este espacio.",
+    "nav": {
+      "aria": "Navegación de retos",
+      "retos": "Retos comunitarios",
+      "listado": "Retos",
+      "dashboard": "Seguimiento",
+      "volverReto": "Volver al reto"
+    },
+    "listado": {
+      "title": "Retos comunitarios",
+      "subtitle": "Retos propuestos por el pueblo y equipos mixtos que trabajan en soluciones.",
+      "nuevoTitle": "Nuevo reto",
+      "tituloPlaceholder": "Título del reto",
+      "descripcionPlaceholder": "Descripción del reto",
+      "origenComunitario": "Propuesto por la comunidad",
+      "crear": "Crear reto",
+      "vacio": "Todavía no hay retos.",
+      "origenBadge": "Origen comunitario",
+      "verDetalle": "Ver detalle",
+      "nuevoToggle": "Nuevo reto",
+      "demoBadge": "Demo"
+    },
+    "detalle": {
+      "forbidden": "No tienes permisos para esta acción.",
+      "abrirProyecto": "Abrir proyecto del Campus",
+      "avanzarA": "Avanzar a {estado}",
+      "equiposTitle": "Equipos",
+      "equipoNombre": "Nombre del equipo",
+      "equipoDescripcion": "Descripción (opcional)",
+      "crearEquipo": "Crear equipo",
+      "equiposVacio": "Aún no hay equipos.",
+      "nuevaSolucion": "Proponer solución",
+      "solucionesTitle": "Soluciones",
+      "solucionesVacio": "Aún no hay soluciones.",
+      "responsable": "Responsable",
+      "surveyLinked": "Encuesta Voz del pueblo vinculada",
+      "surveyNotLinked": "Sin encuesta Voz del pueblo",
+      "vincularSurvey": "Vincular encuesta",
+      "evaluar": "Evaluar con Klaruk",
+      "nuevoCompromiso": "Añadir compromiso",
+      "evaluacionTitle": "Evaluación",
+      "total": "Total",
+      "rubrica": "rúbrica",
+      "pendiente": "pendiente",
+      "vozPending": "Voz del pueblo pendiente ({count} respuestas).",
+      "forceClosed": "Cierre forzado: {reason}",
+      "aceptar": "Aceptar evaluación",
+      "forceMotivo": "Motivo del cierre forzado",
+      "forzarCierre": "Forzar cierre",
+      "compromisosTitle": "Compromisos"
+    },
+    "solucion": {
+      "title": "Nueva solución",
+      "retoId": "ID del reto",
+      "equipoId": "ID del equipo",
+      "problema": "Problema abordado",
+      "descripcion": "Descripción",
+      "comoSeImplementa": "Cómo se implementa",
+      "composicion": "Composición del equipo",
+      "plan": "Plan del próximo paso",
+      "responsable": "Responsable",
+      "guardar": "Guardar solución"
+    },
+    "compromiso": {
+      "title": "Nuevo compromiso",
+      "solucionId": "ID de la solución",
+      "responsableEntidad": "Responsable / entidad",
+      "contacto": "Contacto",
+      "fecha": "Fecha del compromiso",
+      "guardar": "Guardar compromiso"
+    },
+    "dashboard": {
+      "title": "Seguimiento de retos",
+      "subtitle": "Ranking, avance y encuestas pendientes.",
+      "completionTitle": "Avance",
+      "solucionesEntregadas": "Soluciones entregadas",
+      "compromisosCumplidos": "Compromisos cumplidos",
+      "meansTitle": "Media por criterio",
+      "rankingTitle": "Ranking de soluciones",
+      "rankingVacio": "Aún no hay evaluaciones aceptadas.",
+      "colSolucion": "Solución",
+      "colTotal": "Total",
+      "surveysPendingTitle": "Encuestas pendientes",
+      "surveysPendingVacio": "No hay encuestas pendientes.",
+      "respuestas": "{count} respuestas"
+    },
+    "estados": {
+      "propuesto": "Propuesto",
+      "en_progreso": "En progreso",
+      "resuelto": "Resuelto",
+      "archivado": "Archivado",
+      "borrador": "Borrador",
+      "entregada": "Entregada",
+      "aceptada": "Aceptada",
+      "pendiente": "Pendiente",
+      "cumplido": "Cumplido",
+      "en_curso": "En curso"
+    },
+    "criterios": {
+      "impacto": "Impacto",
+      "innovacion": "Innovación",
+      "viabilidad": "Viabilidad",
+      "equipo": "Equipo",
+      "comunicacion": "Comunicación",
+      "voz_pueblo": "Voz del pueblo"
+    },
+    "ciclo": {
+      "aria": "Ciclo del reto",
+      "reto": "Reto",
+      "equipo": "Equipo",
+      "solucion": "Solución",
+      "evaluacion": "Evaluación",
+      "compromiso": "Compromiso"
+    }
+  },
+  "campus": {
+    "changeRole": {
+      "label": "Tu rol en el cambio social",
+      "placeholder": "Elige un rol",
+      "error": "No se pudo guardar el rol",
+      "roles": {
+        "mobilizer": "Movilizador",
+        "innovator": "Innovador",
+        "orchestrator": "Orquestador"
+      }
+    },
+    "mandatoryCourses": {
+      "title": "Cursos obligatorios antes de orquestar",
+      "subtitle": "Completa Design Thinking y Cambio social para pasar a Ejecutar.",
+      "open": "Ir a cursos",
+      "items": {
+        "designThinking": "Design Thinking para emprendedores de impacto",
+        "cambioSocial": "Cambio social: movilizar, innovar o coordinar"
       }
     }
   }

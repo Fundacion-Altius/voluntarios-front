@@ -20,6 +20,8 @@ import {
 
 import { apiClient, apiUrl } from '@/lib/apiClient';
 import { ProjectKanban } from '@/components/community/ProjectKanban';
+import CampusMandatoryCourses from '@/components/campus/CampusMandatoryCourses';
+import CampusPhaseStrip, { type CampusPhaseId } from './CampusPhaseStrip';
 
 function memberLabel(member: { display_name?: string | null; email?: string | null; user_id: string }): string {
   return member.display_name || member.email || member.user_id.slice(0, 8);
@@ -51,6 +53,8 @@ export default function ProjectDetailPage() {
   const [memberQuery, setMemberQuery] = useState('');
   const [memberResults, setMemberResults] = useState<Array<{ id: string; name?: string; email?: string }>>([]);
   const [memberError, setMemberError] = useState('');
+  const [phaseBusy, setPhaseBusy] = useState(false);
+  const [phaseError, setPhaseError] = useState('');
 
   useEffect(() => {
     if (!id) return;
@@ -127,6 +131,21 @@ export default function ProjectDetailPage() {
     setMemberOpen(false);
   };
 
+  const advancePhase = async (to: CampusPhaseId) => {
+    setPhaseBusy(true);
+    setPhaseError('');
+    const result = await apiClient<{ status: string }>(apiUrl(`/api/community/projects/${id}/campus-phase`), {
+      method: 'PATCH',
+      body: JSON.stringify({ to }),
+    });
+    setPhaseBusy(false);
+    if (!result.success) {
+      setPhaseError(result.error || tCommon('error'));
+      return;
+    }
+    setProject((prev: any) => (prev ? { ...prev, status: result.data.status } : prev));
+  };
+
   if (loading) return <div className="space-y-4"><Skeleton className="h-48 w-full rounded-lg" /><Skeleton className="h-64 w-full rounded-lg" /></div>;
   if (!project) return <p className="text-muted-foreground">{t('proyectoNoEncontrado')}</p>;
 
@@ -154,6 +173,15 @@ export default function ProjectDetailPage() {
           )}
         </div>
       </div>
+
+      <CampusMandatoryCourses />
+
+      <CampusPhaseStrip
+        status={project.status}
+        busy={phaseBusy}
+        onAdvance={canEditTasks ? (to) => void advancePhase(to) : undefined}
+      />
+      {phaseError ? <p className="text-sm text-destructive">{phaseError}</p> : null}
 
       {/* Members */}
       <Card>

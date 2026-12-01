@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Sheet, SheetContent, SheetTitle, SheetHeader } from '@/components/ui/sheet';
 import { useSetRoutePending } from '@/components/navigation/RoutePending';
 import { isActivePath, groupForPath } from '@/components/navigation/GroupedNav';
+import { isComanderoTenantHost } from '@/lib/comanderoTenant';
 import AdminSidebar from './AdminSidebar';
 import { adminNavGroups } from './adminNav';
 
@@ -25,7 +26,7 @@ export default function AdminBottomNav({ userName, userEmail, onLogout }: AdminB
   const t = useTranslations('admin.sidebar');
   const tNav = useTranslations('admin.nav');
   const setPending = useSetRoutePending();
-  const { groups } = adminNavGroups(t);
+  const { groups } = adminNavGroups(t, { includeComandero: isComanderoTenantHost() });
   const inVoluntariado = groupForPath(groups, pathname) === 'voluntariado';
 
   const tabs = [
