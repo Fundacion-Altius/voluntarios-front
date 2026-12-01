@@ -4,6 +4,13 @@ import { adminLogin, authHeaders, loginAsBrowserOnHost } from './helpers';
 /**
  * Comandero (KL-E-022) end-to-end — browser stories (KL-US-037…044).
  *
+ * Playwright project: `comandero-review`
+ *   pnpm test:e2e:comandero-review
+ *   pnpm test:e2e:comandero-review:ui
+ *
+ * Runtime: back with `pnpm local:docker`; review script does `pnpm build` + `next start`.
+ * SPA on the Altius tenant host (`fundacionaltius.localhost`), never bare localhost.
+ *
  * HTTP 409/403/isolation/snapshot/reclose/non-Altius Host →
  * comanderoApi.spec.ts / comanderoRolesApi.spec.ts.
  *
@@ -21,17 +28,39 @@ const api = `${ALTIUS_ORIGIN}/api/comandero`;
 const ADMIN = { email: 'admin@fundacionaltius.org', password: 'admin123' };
 const STUDENT = { email: 'general@fundacionaltius.org', password: 'general123' };
 
-// Cache the admin headers per request context: adminLogin rotates the csrf_token
-// cookie on every call, so logging in again would invalidate headers captured earlier
-// in the same test (the double-submit cookie no longer matches the stale header).
+// Cache the admin headers per request context. Login MUST hit the Altius front
+// origin (not BACKEND_URL): CSRF is double-submit (header + cookie). Logging in
+// on :3001 leaves the csrf cookie on localhost; the first seed POST to
+// fundacionaltius.localhost then sets a *different* cookie and every later
+// mutation returns 403 Invalid CSRF — seedSession sees a non-array snapshot.
 const headersCache = new WeakMap<object, Record<string, string>>();
 async function apiHeaders(request: Parameters<typeof adminLogin>[0]) {
   const cached = headersCache.get(request as object);
   if (cached) return cached;
-  const { authToken, csrfToken } = await adminLogin(request);
+  const res = await request.fetch(`${ALTIUS_ORIGIN}/api/auth/login`, {
+    method: 'POST',
+    data: { email: ADMIN.email, password: ADMIN.password },
+  });
+  if (!res.ok()) throw new Error(`Admin login on Altius host failed: ${res.status()}`);
+  const { authToken, csrfToken } = await res.json();
+  if (!authToken || !csrfToken) throw new Error('Admin login on Altius host returned no token/csrf');
   const headers = { ...authHeaders(authToken, csrfToken), 'Content-Type': 'application/json' };
   headersCache.set(request as object, headers);
   return headers;
+}
+
+async function apiJson<T>(
+  request: Parameters<typeof adminLogin>[0],
+  path: string,
+  init?: { method?: string; data?: unknown },
+): Promise<T> {
+  const headers = await apiHeaders(request);
+  const res = await request.fetch(`${api}${path}`, { headers, ...init });
+  const body = await res.json();
+  if (!res.ok()) {
+    throw new Error(`${init?.method ?? 'GET'} ${path} → ${res.status()} ${JSON.stringify(body)}`);
+  }
+  return body as T;
 }
 
 interface Seed {
@@ -54,15 +83,16 @@ interface Carta {
 
 /** Create one uniquely-named plato (6,00) and bebida (2,50) in the tenant carta. */
 async function seedCarta(request: Parameters<typeof adminLogin>[0], tag: string): Promise<Carta> {
-  const headers = await apiHeaders(request);
   const platoName = `Croquetas ${tag}`;
   const bebidaName = `Cana ${tag}`;
-  const plato = await (
-    await request.fetch(`${api}/menu`, { method: 'POST', headers, data: { name: platoName, category: 'plato', price_cents: 600 } })
-  ).json();
-  const bebida = await (
-    await request.fetch(`${api}/menu`, { method: 'POST', headers, data: { name: bebidaName, category: 'bebida', price_cents: 250 } })
-  ).json();
+  const plato = await apiJson<{ id: string }>(request, '/menu', {
+    method: 'POST',
+    data: { name: platoName, category: 'plato', price_cents: 600 },
+  });
+  const bebida = await apiJson<{ id: string }>(request, '/menu', {
+    method: 'POST',
+    data: { name: bebidaName, category: 'bebida', price_cents: 250 },
+  });
   return { platoId: plato.id, bebidaId: bebida.id, platoName, bebidaName };
 }
 
@@ -72,21 +102,35 @@ async function seedCarta(request: Parameters<typeof adminLogin>[0], tag: string)
  * though the tenant carta is shared per tenant and accumulates across tests.
  */
 async function seedSession(request: Parameters<typeof adminLogin>[0], tag: string, hold = false): Promise<Seed> {
-  const headers = await apiHeaders(request);
   const carta = await seedCarta(request, tag);
   const sessionLabel = `E2E ${tag}`;
   trackSessionLabel(sessionLabel, hold);
-  const session = await (
-    await request.fetch(`${api}/sessions`, { method: 'POST', headers, data: { label: sessionLabel } })
-  ).json();
-  const snapshot = await (await request.fetch(`${api}/sessions/${session.id}/snapshot`, { headers })).json();
-  await request.fetch(`${api}/sessions/${session.id}/tables`, { method: 'POST', headers, data: { label: 'Mesa 1' } });
+  const session = await apiJson<{ id: string }>(request, '/sessions', {
+    method: 'POST',
+    data: { label: sessionLabel },
+  });
+  const snapshot = await apiJson<Array<{ id: string; source_item_id: string }>>(
+    request,
+    `/sessions/${session.id}/snapshot`,
+  );
+  if (!Array.isArray(snapshot)) {
+    throw new Error(`Expected snapshot array, got ${JSON.stringify(snapshot)}`);
+  }
+  await apiJson(request, `/sessions/${session.id}/tables`, {
+    method: 'POST',
+    data: { label: 'Mesa 1' },
+  });
+  const snapPlato = snapshot.find((s) => s.source_item_id === carta.platoId);
+  const snapBebida = snapshot.find((s) => s.source_item_id === carta.bebidaId);
+  if (!snapPlato || !snapBebida) {
+    throw new Error(`Snapshot missing seeded carta items for ${tag}`);
+  }
   return {
     ...carta,
     sessionId: session.id,
     sessionLabel,
-    snapPlatoId: snapshot.find((s: { source_item_id: string }) => s.source_item_id === carta.platoId).id,
-    snapBebidaId: snapshot.find((s: { source_item_id: string }) => s.source_item_id === carta.bebidaId).id,
+    snapPlatoId: snapPlato.id,
+    snapBebidaId: snapBebida.id,
   };
 }
 
