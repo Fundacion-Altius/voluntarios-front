@@ -10,6 +10,17 @@ metadata:
   generatedBy: "1.12.0"
 ---
 
+## Klaruk gates (mandatory — do not skip)
+
+Source: `docs/agents/sdlc-gates.md` (audit: klaruk-sdlc-audit).
+
+1. Confirm branch is from `dev` and name passes `./scripts/check-branch-name.sh`.
+2. Co-draft `intent/<slug>.md` from `openspec/templates/intent.md` with Carlos.
+3. Run `./scripts/check-intent-approved.sh <slug>` — **STOP** if it fails. Propose consumes the approved intent as sole product input (not free-text wishes).
+4. Create the change and derive proposal/design/specs/tasks from that intent.
+5. If intent **Screens: yes**, scaffold `openspec/changes/<slug>/prototypes/` from `openspec/templates/prototype/` (do not apply yet).
+
+
 Propose a new change - create the change and generate all artifacts in one step.
 
 **Planning boundary**: This workflow creates planning artifacts only. The user request that selected or triggered this workflow authorizes planning only, even if it asks to build or fix something. Do not edit project code. After the planning artifacts are complete, stop. Do not start implementation in the same response, even if the initial request asks for it. Wait for a new user request after the artifacts are presented; then start the apply workflow.

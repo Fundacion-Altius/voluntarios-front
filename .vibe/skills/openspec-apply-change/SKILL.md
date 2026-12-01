@@ -10,6 +10,17 @@ metadata:
   generatedBy: "1.12.0"
 ---
 
+## Klaruk gates (mandatory — do not skip)
+
+Source: `docs/agents/sdlc-gates.md`.
+
+1. Run `./scripts/check-intent-approved.sh <slug>` (intent still approved).
+2. Run `./scripts/check-prototype-approved.sh <slug>` — **STOP** on failure. For Screens: yes, Carlos must have role/flow-reviewed prototypes and `prototypes/APPROVED.md` must exist; OpenSpec artifacts must already reflect prototype feedback.
+3. Implement tasks; after code changes run `./scripts/check-done.sh` for touched packages.
+4. If Screens: yes, ensure proposal `## Validation` requires `CHECK_DONE_E2E=1` / Playwright and that `pnpm test:e2e:ui` (or targeted e2e) covered the intent roles/flows.
+5. Do not declare complete without Definition of Done (`docs/agents/definition-of-done.md`).
+
+
 Implement tasks from an OpenSpec change.
 
 **Store selection:** If the user names a store (a store is a standalone OpenSpec repo registered on this machine) or the work lives in one, run `openspec store list --json` to discover registered store ids, then pass `--store <id>` on the commands that read or write specs and changes (`new change`, `status`, `instructions`, `list`, `show`, `validate`, `archive`, `doctor`, `context`, `schemas`, `view`). Once selected, treat `--store <id>` as sticky for the rest of the workflow. Every unscoped example of those commands below is shorthand: before running it, append the flag. For example, run `openspec status --change "<name>" --json --store "<id>"`, not the unscoped form shown below. Other commands do not take the flag. Hints printed by commands already carry the flag; keep it on follow-ups. Without a store, commands act on the nearest local `openspec/` root.

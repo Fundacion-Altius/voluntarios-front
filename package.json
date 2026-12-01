@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "prepare": "husky",
     "predev": "node scripts/predev.js",
     "dev": "node server.js",
     "build": "next build",
@@ -62,6 +63,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.11",
+    "@commitlint/cli": "^19.8.1",
+    "@commitlint/config-conventional": "^19.8.1",
     "@hey-api/openapi-ts": "^0.64.0",
     "@playwright/test": "^1.61.1",
     "@stryker-mutator/core": "^9.6.1",
@@ -87,6 +90,7 @@
     "eslintcc": "^0.8.3",
     "fake-indexeddb": "^6.2.5",
     "http-proxy": "^1.18.1",
+    "husky": "^9.1.7",
     "jest-environment-jsdom": "^29.7.0",
     "postcss": "^8.5.15",
     "tailwindcss": "^4.3.1",
