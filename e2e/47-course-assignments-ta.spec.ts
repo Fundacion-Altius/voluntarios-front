@@ -126,9 +126,10 @@ test.describe("al-alza student pieza submit", () => {
     await expect(page.getByRole("heading", { name: /piezas|pieces|peces/i }).first()).toBeVisible({
       timeout: 15000,
     });
+    // Seed enrolls Lucía; textarea must be enabled (not gated behind Inscribirse).
     const piece = `Pieza demo estudiante ${Date.now()}`;
     const textarea = page.locator("textarea").first();
-    await expect(textarea).toBeVisible({ timeout: 15000 });
+    await expect(textarea).toBeEnabled({ timeout: 15000 });
     await textarea.fill(piece);
     await page.getByRole("button", { name: /entregar|submit|lliurar|actualizar|update/i }).first().click();
     await expect(page.getByText(/entrega guardada|submission saved|lliurament desat/i).first()).toBeVisible({
