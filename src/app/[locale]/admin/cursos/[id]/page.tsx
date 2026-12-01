@@ -1,18 +1,17 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { useRouter } from '@/i18n/navigation';
-import { useParams } from 'next/navigation';
-import { useSession } from 'next-auth/react';
-import { useTranslations } from 'next-intl';
-import { useAuth } from '@/app/auth/useAuth';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft } from 'lucide-react';
-import { apiClient, apiUrl } from '@/lib/apiClient';
-import { CourseForm } from './CourseForm';
-import { AddModuleDialog } from './AddModuleDialog';
-import { ModuleManagement } from './ModuleManagement';
+import { ArrowLeft } from "lucide-react";
+import { useParams } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
+import { useAuth } from "@/app/auth/useAuth";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Link, useRouter } from "@/i18n/navigation";
+import { apiClient, apiUrl } from "@/lib/apiClient";
+import { CourseForm } from "./CourseForm";
+import { ModuleManagement } from "./ModuleManagement";
 
 interface Lesson {
   id: number;
@@ -48,8 +47,8 @@ interface Course {
 }
 
 export default function EditarCursoPage() {
-  const t = useTranslations('admin.cursos');
-  const tc = useTranslations('common');
+  const t = useTranslations("admin.cursos");
+  const tc = useTranslations("common");
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { data: session } = useSession();
   const router = useRouter();
@@ -60,54 +59,54 @@ export default function EditarCursoPage() {
 
   const [course, setCourse] = useState<Course | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [level, setLevel] = useState('beginner');
-  const [category, setCategory] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
-  const [status, setStatus] = useState('draft');
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [level, setLevel] = useState("beginner");
+  const [category, setCategory] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [status, setStatus] = useState("draft");
   const [submitting, setSubmitting] = useState(false);
-  const [successMsg, setSuccessMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState("");
 
   const [expandedModules, setExpandedModules] = useState<Set<number>>(new Set());
   const [moduleDialogOpen, setModuleDialogOpen] = useState(false);
-  const [newModuleTitle, setNewModuleTitle] = useState('');
-  const [newModuleDescription, setNewModuleDescription] = useState('');
-  const [newModuleOrder, setNewModuleOrder] = useState('');
+  const [newModuleTitle, setNewModuleTitle] = useState("");
+  const [newModuleDescription, setNewModuleDescription] = useState("");
+  const [newModuleOrder, setNewModuleOrder] = useState("");
   const [moduleSubmitting, setModuleSubmitting] = useState(false);
 
   const [deleteModuleTarget, setDeleteModuleTarget] = useState<Module | null>(null);
   const [deleteLessonTarget, setDeleteLessonTarget] = useState<{ moduleId: number; lessonId: number } | null>(null);
 
   const [editingModule, setEditingModule] = useState<Module | null>(null);
-  const [editModuleTitle, setEditModuleTitle] = useState('');
-  const [editModuleDescription, setEditModuleDescription] = useState('');
-  const [editModuleOrder, setEditModuleOrder] = useState('');
+  const [editModuleTitle, setEditModuleTitle] = useState("");
+  const [editModuleDescription, setEditModuleDescription] = useState("");
+  const [editModuleOrder, setEditModuleOrder] = useState("");
 
   const showSuccess = (msg: string) => {
     setSuccessMsg(msg);
-    setTimeout(() => setSuccessMsg(''), 3000);
+    setTimeout(() => setSuccessMsg(""), 3000);
   };
 
   const fetchCourse = async () => {
     setIsLoading(true);
-    setError('');
+    setError("");
     try {
       const result = await apiClient<Course>(apiUrl(`/api/courses/${courseId}`));
       if (!result.success) {
-        setError(result.error || t('errorCargarCurso'));
+        setError(result.error || t("errorCargarCurso"));
         return;
       }
       const data = result.data;
       setCourse(data);
       setTitle(data.title);
-      setDescription(data.description || '');
-      setLevel(data.level || 'beginner');
-      setCategory(data.category || '');
-      setImageUrl(data.image_url || '');
-      setStatus(data.status || 'draft');
+      setDescription(data.description || "");
+      setLevel(data.level || "beginner");
+      setCategory(data.category || "");
+      setImageUrl(data.image_url || "");
+      setStatus(data.status || "draft");
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -117,12 +116,12 @@ export default function EditarCursoPage() {
 
   useEffect(() => {
     if (isAuthenticated) fetchCourse();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, token]);
 
   const handleUpdateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError("");
     setSubmitting(true);
     try {
       const result = await apiClient.put(apiUrl(`/api/courses/${courseId}`), {
@@ -134,10 +133,10 @@ export default function EditarCursoPage() {
         status,
       });
       if (!result.success) {
-        setError(result.error || t('errorCargarCurso'));
+        setError(result.error || t("errorCargarCurso"));
         return;
       }
-      showSuccess(t('cursoActualizado'));
+      showSuccess(t("cursoActualizado"));
       fetchCourse();
     } catch (err: any) {
       setError(err.message);
@@ -148,7 +147,7 @@ export default function EditarCursoPage() {
 
   const handleAddModule = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError("");
     setModuleSubmitting(true);
     try {
       const result = await apiClient.post(apiUrl(`/api/courses/${courseId}/modules`), {
@@ -157,14 +156,14 @@ export default function EditarCursoPage() {
         order: newModuleOrder ? Number(newModuleOrder) : undefined,
       });
       if (!result.success) {
-        setError(result.error || t('errorCrearModulo'));
+        setError(result.error || t("errorCrearModulo"));
         return;
       }
-      setNewModuleTitle('');
-      setNewModuleDescription('');
-      setNewModuleOrder('');
+      setNewModuleTitle("");
+      setNewModuleDescription("");
+      setNewModuleOrder("");
       setModuleDialogOpen(false);
-      showSuccess(t('modulocreado'));
+      showSuccess(t("modulocreado"));
       fetchCourse();
     } catch (err: any) {
       setError(err.message);
@@ -174,7 +173,7 @@ export default function EditarCursoPage() {
   };
 
   const handleUpdateModule = async (moduleId: number) => {
-    setError('');
+    setError("");
     try {
       const result = await apiClient.put(apiUrl(`/api/courses/${courseId}/modules/${moduleId}`), {
         title: editModuleTitle,
@@ -182,11 +181,11 @@ export default function EditarCursoPage() {
         order: editModuleOrder ? Number(editModuleOrder) : undefined,
       });
       if (!result.success) {
-        setError(result.error || t('errorActualizarModulo'));
+        setError(result.error || t("errorActualizarModulo"));
         return;
       }
       setEditingModule(null);
-      showSuccess(t('modulocActualizado'));
+      showSuccess(t("modulocActualizado"));
       fetchCourse();
     } catch (err: any) {
       setError(err.message);
@@ -195,17 +194,15 @@ export default function EditarCursoPage() {
 
   const handleDeleteModule = async () => {
     if (!deleteModuleTarget) return;
-    setError('');
+    setError("");
     try {
-      const result = await apiClient.delete(
-        apiUrl(`/api/courses/${courseId}/modules/${deleteModuleTarget.id}`),
-      );
+      const result = await apiClient.delete(apiUrl(`/api/courses/${courseId}/modules/${deleteModuleTarget.id}`));
       if (!result.success) {
-        setError(result.error || t('errorEliminarModulo'));
+        setError(result.error || t("errorEliminarModulo"));
         return;
       }
       setDeleteModuleTarget(null);
-      showSuccess(t('modulocEliminado'));
+      showSuccess(t("modulocEliminado"));
       fetchCourse();
     } catch (err: any) {
       setError(err.message);
@@ -214,7 +211,7 @@ export default function EditarCursoPage() {
 
   const handleDeleteLesson = async () => {
     if (!deleteLessonTarget) return;
-    setError('');
+    setError("");
     try {
       const result = await apiClient.delete(
         apiUrl(
@@ -222,11 +219,11 @@ export default function EditarCursoPage() {
         ),
       );
       if (!result.success) {
-        setError(result.error || t('errorEliminarLeccion'));
+        setError(result.error || t("errorEliminarLeccion"));
         return;
       }
       setDeleteLessonTarget(null);
-      showSuccess(t('leccionEliminada'));
+      showSuccess(t("leccionEliminada"));
       fetchCourse();
     } catch (err: any) {
       setError(err.message);
@@ -246,10 +243,13 @@ export default function EditarCursoPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <Button variant="ghost" onClick={() => router.push('/admin/cursos')}>
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <Button variant="ghost" onClick={() => router.push("/admin/cursos")}>
           <ArrowLeft className="mr-2 size-4" />
-          {t('volverCursos')}
+          {t("volverCursos")}
+        </Button>
+        <Button variant="outline" asChild>
+          <Link href={`/admin/cursos/${courseId}/entregas`}>{t("verEntregas")}</Link>
         </Button>
       </div>
 
@@ -259,11 +259,7 @@ export default function EditarCursoPage() {
         </div>
       )}
 
-      {error && (
-        <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-          {error}
-        </div>
-      )}
+      {error && <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
 
       {isLoading ? (
         <div className="space-y-4">
@@ -272,7 +268,7 @@ export default function EditarCursoPage() {
           <Skeleton className="h-64 w-full" />
         </div>
       ) : !course ? (
-        <p className="text-muted-foreground">{t('cursoNoEncontrado')}</p>
+        <p className="text-muted-foreground">{t("cursoNoEncontrado")}</p>
       ) : (
         <div className="space-y-8">
           <CourseForm

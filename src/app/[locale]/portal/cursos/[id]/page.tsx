@@ -10,7 +10,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { LoadingSkeleton, ErrorState, EmptyState } from '@/components/portal/StateViews';
 import { apiClient, apiUrl } from '@/lib/apiClient';
-import { BookOpen, CheckCircle, Circle, ChevronRight, Download } from 'lucide-react';
+import { CheckCircle, Circle, ChevronRight, Download } from 'lucide-react';
+import { CourseAssignmentsPanel } from './CourseAssignmentsPanel';
 
 function computeProgress(course: any): { total: number; completed: number; pct: number } {
   const total = course.modules?.reduce((acc: number, m: any) => acc + (m.lessons?.length || 0), 0) || 0;
@@ -151,6 +152,7 @@ export default function CursoDetailPage() {
       </div>
       {error && <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
       {renderEnrollSection(course, enrolling, error, id, t, handleEnroll)}
+      <CourseAssignmentsPanel courseId={id} enrolled={Boolean(course.enrolled)} />
       {renderModules(course, id, t)}
     </div>
   );
