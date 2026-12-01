@@ -163,13 +163,19 @@ export function LoginForm({
     }
   };
 
-  // ISC ships its own mark under public/tenants/… (seeded from impactsocialcup.com favicon).
+  // Tenant marks under public/tenants/… (ShiftCitizen wordmark; ISC favicon seed).
   const logoSrc =
-    tenantSlug === 'impactsocialcup' ? '/tenants/impactsocialcup/logo.png' : '/logo.png';
+    tenantSlug === 'shiftcitizen'
+      ? '/tenants/shiftcitizen/logo.svg'
+      : tenantSlug === 'impactsocialcup'
+        ? '/tenants/impactsocialcup/logo.png'
+        : '/logo.png';
   const logoSize =
     tenantSlug === 'impactsocialcup'
       ? { width: 160, height: 160 }
-      : { width: 400, height: 100 };
+      : tenantSlug === 'shiftcitizen'
+        ? { width: 320, height: 48 }
+        : { width: 400, height: 100 };
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-4">
@@ -180,6 +186,7 @@ export function LoginForm({
         height={logoSize.height}
         className="logo object-contain"
         priority
+        unoptimized={logoSrc.endsWith('.svg')}
       />
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
