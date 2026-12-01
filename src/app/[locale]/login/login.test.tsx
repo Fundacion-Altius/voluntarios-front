@@ -5,6 +5,13 @@ import LoginPage from './page';
 import { LoginForm } from './LoginForm';
 import { TestProviders } from '../../test-utils';
 
+// Mock next/headers (LoginPage reads host for tenant org branding)
+jest.mock('next/headers', () => ({
+  headers: () => ({
+    get: (name: string) => (name === 'host' ? 'shiftcitizen.localhost:3000' : null),
+  }),
+}));
+
 // Mock next-auth/react
 jest.mock('next-auth/react', () => ({
   signIn: jest.fn(),
