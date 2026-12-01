@@ -1152,7 +1152,11 @@
       "criticalHint": "Criteri crític",
       "errorCargarEntregas": "Error en carregar lliuraments",
       "errorGuardarComentario": "Error en desar el comentari",
-      "escribirComentarioPlaceholder": "Escriu un comentari per a l'estudiant..."
+      "escribirComentarioPlaceholder": "Escriu un comentari per a l'estudiant...",
+      "videoFeedback": "Vídeo de feedback (opcional)",
+      "videoFeedbackHint": "Pots desar el comentari escrit sense vídeo. A l’entrevista demo també puja un vídeo.",
+      "errorSubirVideo": "Error en pujar el vídeo",
+      "videoSubido": "Vídeo de feedback desat"
     },
     "leccion": {
       "editarLeccion": "Editar Lliçó",

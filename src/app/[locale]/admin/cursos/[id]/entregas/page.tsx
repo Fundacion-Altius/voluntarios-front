@@ -20,6 +20,7 @@ interface SubmissionListItem {
   student_display_name: string;
   student_email: string;
   status: string;
+  evaluation_status?: "pending_evaluation" | "evaluated";
   submitted_at: string;
 }
 
@@ -66,7 +67,14 @@ function SubmissionRows({
           </TableCell>
           <TableCell>{row.assignment_title}</TableCell>
           <TableCell>
-            <Badge variant="secondary">{row.status}</Badge>
+            <div className="flex flex-col gap-1">
+              <Badge variant="secondary">{row.status}</Badge>
+              {row.evaluation_status ? (
+                <Badge variant={row.evaluation_status === "evaluated" ? "default" : "outline"}>
+                  {row.evaluation_status === "evaluated" ? "evaluada" : "pendiente de evaluar"}
+                </Badge>
+              ) : null}
+            </div>
           </TableCell>
           <TableCell className="text-right">
             <Button variant="outline" size="sm" asChild>

@@ -5,12 +5,12 @@ const base = new URL(process.env.NEXTAUTH_URL || "http://localhost:3000");
 const SHIFT_ORIGIN = `${base.protocol}//shiftcitizen.localhost:${base.port || "80"}`;
 const LOCAL_ORIGIN = `${base.protocol}//localhost:${base.port || "80"}`;
 
-const SHIFT_ADMIN = { email: "admin@shiftcitizen.org", password: "admin123" };
+const SHIFT_TA = { email: "ta1@shiftcitizen.org", password: "ta-demo-1" };
 const FALLBACK_ADMIN = { email: "admin@fundacionaltius.org", password: "admin123" };
 
-async function tryLoginShiftAdmin(page: Page): Promise<"shift" | "local" | null> {
+async function tryLoginShiftTa(page: Page): Promise<"shift" | "local" | null> {
   try {
-    await loginAsBrowserOnHost(page, SHIFT_ORIGIN, SHIFT_ADMIN.email, SHIFT_ADMIN.password);
+    await loginAsBrowserOnHost(page, SHIFT_ORIGIN, SHIFT_TA.email, SHIFT_TA.password);
     return "shift";
   } catch {
     // ShiftCitizen host / seed may be unavailable in CI
@@ -41,12 +41,17 @@ async function findAlAlzaCourseHref(page: Page, origin: string): Promise<string 
   return null;
 }
 
-test.describe("KL-E-026 course assignment submissions (TA)", () => {
-  test("admin can open Al alza entregas when seed exists", async ({ page }) => {
-    const mode = await tryLoginShiftAdmin(page);
-    test.skip(!mode, "Admin login unavailable (backend/seed not running)");
+test.describe("al-alza-ta-lms-demo primary course", () => {
+  test("TA opens entregas, reads rubric, saves comment without video", async ({ page }) => {
+    const mode = await tryLoginShiftTa(page);
+    test.skip(!mode, "TA/admin login unavailable (backend/seed not running)");
 
     const origin = mode === "shift" ? SHIFT_ORIGIN : LOCAL_ORIGIN;
+    if (mode === "shift") {
+      await page.goto(`${origin}/es/login`, { waitUntil: "load" });
+      await expect(page.locator('img[alt="logo"]').first()).toHaveAttribute("src", /shiftcitizen/);
+    }
+
     const courseUrl = await findAlAlzaCourseHref(page, origin);
     test.skip(!courseUrl, "Al alza course not found — ShiftCitizen seed not configured");
     if (!courseUrl) return;
@@ -70,5 +75,33 @@ test.describe("KL-E-026 course assignment submissions (TA)", () => {
     await openBtn.click();
     await page.waitForURL(/\/admin\/cursos\/[^/]+\/entregas\/[^/]+/, { timeout: 15000 });
     await expect(page.locator("pre").first()).toBeVisible({ timeout: 15000 });
+
+    const comment = `Comentario TA demo ${Date.now()}`;
+    await page.getByRole("textbox").fill(comment);
+    await page.getByRole("button", { name: /guardar comentario|save comment/i }).click();
+    await expect(page.getByText(comment)).toBeVisible({ timeout: 15000 });
+
+    // Video control present; product does not require upload to keep comment
+    await expect(page.locator('input[type="file"][accept*="video"]').first()).toBeVisible();
+  });
+});
+
+test.describe("al-alza-ta-lms-demo exception course", () => {
+  test("empty comment cannot be submitted", async ({ page }) => {
+    const mode = await tryLoginShiftTa(page);
+    test.skip(!mode, "TA/admin login unavailable");
+    const origin = mode === "shift" ? SHIFT_ORIGIN : LOCAL_ORIGIN;
+    const courseUrl = await findAlAlzaCourseHref(page, origin);
+    test.skip(!courseUrl, "Al alza course not found");
+    if (!courseUrl) return;
+    await page.goto(courseUrl, { waitUntil: "load" });
+    await page.getByRole("link", { name: /entregas|submissions/i }).first().click();
+    await page.waitForURL(/\/entregas/, { timeout: 15000 });
+    const openBtn = page.getByRole("link", { name: /abrir|open/i }).first();
+    test.skip((await openBtn.count()) === 0, "No submissions");
+    await openBtn.click();
+    await page.waitForURL(/\/entregas\/[^/]+/, { timeout: 15000 });
+    const save = page.getByRole("button", { name: /guardar comentario|save comment/i });
+    await expect(save).toBeDisabled();
   });
 });

@@ -1152,7 +1152,11 @@
       "criticalHint": "Criterio crítico",
       "errorCargarEntregas": "Error al cargar entregas",
       "errorGuardarComentario": "Error al guardar el comentario",
-      "escribirComentarioPlaceholder": "Escribe un comentario para el estudiante..."
+      "escribirComentarioPlaceholder": "Escribe un comentario para el estudiante...",
+      "videoFeedback": "Vídeo de feedback (opcional)",
+      "videoFeedbackHint": "Puedes guardar el comentario escrito sin vídeo. En la entrevista demo también sube un vídeo.",
+      "errorSubirVideo": "Error al subir el vídeo",
+      "videoSubido": "Vídeo de feedback guardado"
     },
     "leccion": {
       "editarLeccion": "Editar Lección",

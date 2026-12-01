@@ -24,10 +24,14 @@ interface RubricCriterion {
 
 interface RubricReport {
   title: string;
+  template_key?: string;
+  level_descriptors?: Array<{ level: number; label: string; meaning: string }>;
   criteria: RubricCriterion[];
   totalPoints: number;
   maxPoints: number;
   weightedAverage: number | null;
+  portfolio_gate_passed?: boolean | null;
+  evaluation_status?: string;
 }
 
 interface SubmissionComment {
@@ -37,12 +41,21 @@ interface SubmissionComment {
   created_at: string;
 }
 
+interface FeedbackVideo {
+  id: string;
+  url: string;
+  mime: string;
+  size: number;
+  uploaded_at: string;
+}
+
 interface SubmissionDetail {
   submission: { id: string; content: string; status: string };
   student: { display_name: string; email: string };
   assignment: { title: string };
   rubric: RubricReport | null;
   comments: SubmissionComment[];
+  feedback_video?: FeedbackVideo | null;
 }
 
 function formatAverage(value: number | null): string {
@@ -140,6 +153,7 @@ export default function EntregaDetailPage() {
   const [error, setError] = useState("");
   const [commentBody, setCommentBody] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
 
   const fetchDetail = useCallback(async () => {
@@ -188,6 +202,31 @@ export default function EntregaDetailPage() {
       setError(err instanceof Error ? err.message : t("errorGuardarComentario"));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleVideoUpload = async (file: File | null) => {
+    if (!file || uploadingVideo) return;
+    setUploadingVideo(true);
+    setError("");
+    setSuccessMsg("");
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const result = await apiClient.postForm(
+        apiUrl(`/api/courses/${courseId}/submissions/${submissionId}/feedback-video`),
+        form,
+      );
+      if (!result.success) {
+        setError(result.error || t("errorSubirVideo"));
+        return;
+      }
+      setSuccessMsg(t("videoSubido"));
+      await fetchDetail();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("errorSubirVideo"));
+    } finally {
+      setUploadingVideo(false);
     }
   };
 
@@ -246,6 +285,15 @@ export default function EntregaDetailPage() {
           {detail.rubric ? (
             <section className="space-y-2">
               <h3 className="text-lg font-medium">{t("informeRubrica")}</h3>
+              {detail.rubric.level_descriptors?.length ? (
+                <ul className="mb-3 space-y-1 text-sm text-muted-foreground">
+                  {detail.rubric.level_descriptors.map((d) => (
+                    <li key={d.level}>
+                      <span className="font-medium text-foreground">{d.level}</span> — {d.label}: {d.meaning}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <RubricTable
                 rubric={detail.rubric}
                 pointsLabel={t("puntos")}
@@ -270,6 +318,26 @@ export default function EntregaDetailPage() {
                 {t("guardarComentario")}
               </Button>
             </form>
+          </section>
+
+          <section className="space-y-3">
+            <h3 className="text-lg font-medium">{t("videoFeedback")}</h3>
+            <p className="text-sm text-muted-foreground">{t("videoFeedbackHint")}</p>
+            {detail.feedback_video ? (
+              <video
+                className="max-h-64 w-full rounded-md border"
+                controls
+                src={apiUrl(detail.feedback_video.url)}
+              >
+                <track kind="captions" />
+              </video>
+            ) : null}
+            <input
+              type="file"
+              accept="video/mp4,video/webm,video/quicktime"
+              disabled={uploadingVideo}
+              onChange={(e) => void handleVideoUpload(e.target.files?.[0] ?? null)}
+            />
           </section>
         </div>
       )}

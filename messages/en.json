@@ -1152,7 +1152,11 @@
       "criticalHint": "Critical criterion",
       "errorCargarEntregas": "Error loading submissions",
       "errorGuardarComentario": "Error saving comment",
-      "escribirComentarioPlaceholder": "Write a comment for the student..."
+      "escribirComentarioPlaceholder": "Write a comment for the student...",
+      "videoFeedback": "Feedback video (optional)",
+      "videoFeedbackHint": "You can save the written comment without a video. The interview demo also uploads a video.",
+      "errorSubirVideo": "Error uploading video",
+      "videoSubido": "Feedback video saved"
     },
     "leccion": {
       "editarLeccion": "Edit Lesson",
