@@ -1,0 +1,278 @@
+"use client";
+
+import { ArrowLeft } from "lucide-react";
+import { useParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { useAuth } from "@/app/auth/useAuth";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { useRouter } from "@/i18n/navigation";
+import { apiClient, apiUrl } from "@/lib/apiClient";
+
+interface RubricCriterion {
+  code: string;
+  title: string;
+  weight: number;
+  is_critical: boolean;
+  level: number | null;
+  evidence: string | null;
+  points: number | null;
+}
+
+interface RubricReport {
+  title: string;
+  criteria: RubricCriterion[];
+  totalPoints: number;
+  maxPoints: number;
+  weightedAverage: number | null;
+}
+
+interface SubmissionComment {
+  id: string;
+  author_id: string;
+  body: string;
+  created_at: string;
+}
+
+interface SubmissionDetail {
+  submission: { id: string; content: string; status: string };
+  student: { display_name: string; email: string };
+  assignment: { title: string };
+  rubric: RubricReport | null;
+  comments: SubmissionComment[];
+}
+
+function formatAverage(value: number | null): string {
+  if (value == null || Number.isNaN(value)) return "—";
+  return value.toFixed(2);
+}
+
+function formatDate(value?: string): string {
+  if (!value) return "";
+  return new Date(value).toLocaleString();
+}
+
+function RubricTable({
+  rubric,
+  pointsLabel,
+  averageLabel,
+  criticalHint,
+}: {
+  rubric: RubricReport;
+  pointsLabel: string;
+  averageLabel: string;
+  criticalHint: string;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <span>
+          {pointsLabel}: {rubric.totalPoints}/{rubric.maxPoints}
+        </span>
+        <span>
+          {averageLabel}: {formatAverage(rubric.weightedAverage)}
+        </span>
+      </div>
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>ID</TableHead>
+              <TableHead>{rubric.title}</TableHead>
+              <TableHead>Peso</TableHead>
+              <TableHead>Nivel</TableHead>
+              <TableHead>Evidencia</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rubric.criteria.map((c) => (
+              <TableRow key={c.code}>
+                <TableCell className={c.is_critical ? "font-semibold text-amber-700 dark:text-amber-400" : ""}>
+                  {c.code}
+                  {c.is_critical ? (
+                    <span className="ml-1 text-xs font-normal" title={criticalHint}>
+                      *
+                    </span>
+                  ) : null}
+                </TableCell>
+                <TableCell>{c.title}</TableCell>
+                <TableCell>{c.weight}</TableCell>
+                <TableCell>{c.level ?? "—"}</TableCell>
+                <TableCell className="max-w-xs whitespace-pre-wrap text-sm text-muted-foreground">
+                  {c.evidence || "—"}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}
+
+function CommentsList({ comments }: { comments: SubmissionComment[] }) {
+  if (comments.length === 0) return null;
+  return (
+    <ul className="space-y-3">
+      {comments.map((c) => (
+        <li key={c.id} className="rounded-md border p-3 text-sm">
+          <div className="mb-1 text-xs text-muted-foreground">{formatDate(c.created_at)}</div>
+          <p className="whitespace-pre-wrap">{c.body}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function EntregaDetailPage() {
+  const t = useTranslations("admin.cursos");
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const router = useRouter();
+  const params = useParams();
+  const courseId = params.id as string;
+  const submissionId = params.submissionId as string;
+
+  const [detail, setDetail] = useState<SubmissionDetail | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [commentBody, setCommentBody] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [successMsg, setSuccessMsg] = useState("");
+
+  const fetchDetail = useCallback(async () => {
+    setIsLoading(true);
+    setError("");
+    try {
+      const result = await apiClient<SubmissionDetail>(apiUrl(`/api/courses/${courseId}/submissions/${submissionId}`));
+      if (!result.success) {
+        setError(result.error || t("errorCargarEntregas"));
+        setDetail(null);
+        return;
+      }
+      setDetail(result.data);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("errorCargarEntregas"));
+      setDetail(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [courseId, submissionId, t]);
+
+  useEffect(() => {
+    if (isAuthenticated) void fetchDetail();
+  }, [isAuthenticated, fetchDetail]);
+
+  const handleComment = async (e: FormEvent) => {
+    e.preventDefault();
+    const body = commentBody.trim();
+    if (!body || submitting) return;
+
+    setSubmitting(true);
+    setError("");
+    setSuccessMsg("");
+    try {
+      const result = await apiClient.post(apiUrl(`/api/courses/${courseId}/submissions/${submissionId}/comments`), {
+        body,
+      });
+      if (!result.success) {
+        setError(result.error || t("errorGuardarComentario"));
+        return;
+      }
+      setCommentBody("");
+      setSuccessMsg(t("comentarioGuardado"));
+      await fetchDetail();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("errorGuardarComentario"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (authLoading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-96 w-full" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) return null;
+
+  return (
+    <div>
+      <div className="mb-6">
+        <Button variant="ghost" onClick={() => router.push(`/admin/cursos/${courseId}/entregas`)}>
+          <ArrowLeft className="mr-2 size-4" />
+          {t("entregas")}
+        </Button>
+      </div>
+
+      {successMsg && (
+        <div className="mb-4 rounded-md bg-green-100 p-3 text-sm text-green-800 dark:bg-green-900/30 dark:text-green-300">
+          {successMsg}
+        </div>
+      )}
+
+      {error && <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
+
+      {isLoading ? (
+        <div className="space-y-4">
+          <Skeleton className="h-8 w-2/3" />
+          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      ) : !detail ? (
+        <p className="text-muted-foreground">{t("sinEntregas")}</p>
+      ) : (
+        <div className="space-y-8">
+          <header>
+            <h2 className="text-xl font-semibold">
+              {detail.student.display_name} — {detail.assignment.title}
+            </h2>
+            <p className="text-sm text-muted-foreground">{detail.student.email}</p>
+          </header>
+
+          <section className="space-y-2">
+            <h3 className="text-lg font-medium">{t("contenidoEntrega")}</h3>
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-md border bg-muted/30 p-4 text-sm">
+              {detail.submission.content}
+            </pre>
+          </section>
+
+          {detail.rubric ? (
+            <section className="space-y-2">
+              <h3 className="text-lg font-medium">{t("informeRubrica")}</h3>
+              <RubricTable
+                rubric={detail.rubric}
+                pointsLabel={t("puntos")}
+                averageLabel={t("mediaPonderada")}
+                criticalHint={t("criticalHint")}
+              />
+            </section>
+          ) : null}
+
+          <section className="space-y-3">
+            <h3 className="text-lg font-medium">{t("comentarioEstudiante")}</h3>
+            <CommentsList comments={detail.comments} />
+            <form onSubmit={handleComment} className="space-y-3">
+              <Textarea
+                value={commentBody}
+                onChange={(e) => setCommentBody(e.target.value)}
+                placeholder={t("escribirComentarioPlaceholder")}
+                rows={5}
+                required
+              />
+              <Button type="submit" disabled={submitting || !commentBody.trim()}>
+                {t("guardarComentario")}
+              </Button>
+            </form>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
