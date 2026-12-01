@@ -1,8 +1,10 @@
 # CI for voluntarios-front — the safety net. Nothing builds or deploys unless
 # every step here is green: lint (next lint), unit tests (Jest), and a real
 # production build (typecheck + bundle, i.e. the exact artifact CD ships).
-# Playwright e2e tests need the full backend stack, so they are not part of
-# this gate (see docs/conventions/testing.md).
+# Full Playwright e2e needs the backend stack, so it is not part of this unit
+# gate. Screen/UI PRs are attested in the monorepo parent workflow
+# `.github/workflows/gates.yml` (`[x] Playwright UI` + e2e shape) and locally
+# via `pnpm test:e2e:ui` / CHECK_DONE_E2E=1 (see docs/agents/sdlc-gates.md).
 
 name: CI
 
