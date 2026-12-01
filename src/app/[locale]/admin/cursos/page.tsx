@@ -26,7 +26,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Plus, Edit2, Trash2, BookOpen } from 'lucide-react';
+import { Plus, Edit2, Trash2, BookOpen, ClipboardList } from 'lucide-react';
+import { Link } from '@/i18n/navigation';
 
 import { apiClient, apiUrl } from '@/lib/apiClient';
 
@@ -197,6 +198,12 @@ export default function CursosPage() {
                   <TableCell className="text-muted-foreground">{formatDate(course.created_at)}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
+                      <Button variant="outline" size="sm" asChild>
+                        <Link href={`/admin/cursos/${course.id}/entregas`}>
+                          <ClipboardList className="mr-1 size-3" />
+                          {t('verEntregas')}
+                        </Link>
+                      </Button>
                       <Button
                         variant="outline"
                         size="sm"

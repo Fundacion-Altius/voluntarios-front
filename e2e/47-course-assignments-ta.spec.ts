@@ -6,6 +6,7 @@ const SHIFT_ORIGIN = `${base.protocol}//shiftcitizen.localhost:${base.port || "8
 const LOCAL_ORIGIN = `${base.protocol}//localhost:${base.port || "80"}`;
 
 const SHIFT_TA = { email: "ta1@shiftcitizen.org", password: "ta-demo-1" };
+const SHIFT_STUDENT = { email: "lucia@shiftcitizen.org", password: "lucia-demo" };
 const FALLBACK_ADMIN = { email: "admin@fundacionaltius.org", password: "admin123" };
 
 async function tryLoginShiftTa(page: Page): Promise<"shift" | "local" | null> {
@@ -23,30 +24,23 @@ async function tryLoginShiftTa(page: Page): Promise<"shift" | "local" | null> {
   }
 }
 
-async function findAlAlzaCourseHref(page: Page, origin: string): Promise<string | null> {
+async function openAlAlzaEntregasFromList(page: Page, origin: string): Promise<boolean> {
   await page.goto(`${origin}/es/admin/cursos`, { waitUntil: "domcontentloaded" });
   const row = page.locator("table tr", { hasText: /Al alza/i }).first();
   try {
     await expect(row).toBeVisible({ timeout: 15000 });
   } catch {
-    return null;
+    return false;
   }
-  const edit = row.getByRole("button", { name: /editar|edit/i }).first();
-  if ((await edit.count()) > 0) {
-    await edit.click();
-    await page.waitForURL(/\/admin\/cursos\/[^/]+$/, { timeout: 15000 });
-    return page.url();
-  }
-  const link = row.getByRole("link").first();
-  if ((await link.count()) > 0) {
-    const href = await link.getAttribute("href");
-    return href ? new URL(href, origin).toString() : null;
-  }
-  return null;
+  const entregas = row.getByRole("link", { name: /entregas|submissions|lliuraments/i }).first();
+  await expect(entregas).toBeVisible({ timeout: 15000 });
+  await entregas.click();
+  await page.waitForURL(/\/admin\/cursos\/[^/]+\/entregas/, { timeout: 15000 });
+  return true;
 }
 
 test.describe("al-alza-ta-lms-demo primary course", () => {
-  test("TA opens entregas, reads rubric, saves comment without video", async ({ page }) => {
+  test("TA opens entregas from list, reads rubric, saves comment without video", async ({ page }) => {
     // Branding check before session cookies (login page is public)
     await page.goto(`${SHIFT_ORIGIN}/es/login`, { waitUntil: "domcontentloaded" });
     const logo = page.locator('img[alt="logo"]').first();
@@ -58,17 +52,10 @@ test.describe("al-alza-ta-lms-demo primary course", () => {
     test.skip(!mode, "TA/admin login unavailable (backend/seed not running)");
 
     const origin = mode === "shift" ? SHIFT_ORIGIN : LOCAL_ORIGIN;
-    const courseUrl = await findAlAlzaCourseHref(page, origin);
-    test.skip(!courseUrl, "Al alza course not found — ShiftCitizen seed not configured");
-    if (!courseUrl) return;
+    const opened = await openAlAlzaEntregasFromList(page, origin);
+    test.skip(!opened, "Al alza course not found — ShiftCitizen seed not configured");
 
-    await page.goto(courseUrl, { waitUntil: "domcontentloaded" });
-    const entregasLink = page.getByRole("link", { name: /entregas|submissions/i }).first();
-    await expect(entregasLink).toBeVisible({ timeout: 15000 });
-    await entregasLink.click();
-    await page.waitForURL(/\/admin\/cursos\/[^/]+\/entregas/, { timeout: 15000 });
-
-    await expect(page.getByRole("heading", { name: /entregas|submissions/i }).first()).toBeVisible({
+    await expect(page.getByRole("heading", { name: /entregas|submissions|lliuraments/i }).first()).toBeVisible({
       timeout: 15000,
     });
 
@@ -77,7 +64,6 @@ test.describe("al-alza-ta-lms-demo primary course", () => {
       await expect(openBtn).toBeVisible({ timeout: 15000 });
     } catch {
       test.skip(true, "No submissions listed for Al alza");
-      return;
     }
 
     await openBtn.click();
@@ -96,24 +82,58 @@ test.describe("al-alza-ta-lms-demo exception course", () => {
     const mode = await tryLoginShiftTa(page);
     test.skip(!mode, "TA/admin login unavailable");
     const origin = mode === "shift" ? SHIFT_ORIGIN : LOCAL_ORIGIN;
-    const courseUrl = await findAlAlzaCourseHref(page, origin);
-    test.skip(!courseUrl, "Al alza course not found");
-    if (!courseUrl) return;
+    const opened = await openAlAlzaEntregasFromList(page, origin);
+    test.skip(!opened, "Al alza course not found");
 
-    await page.goto(courseUrl, { waitUntil: "domcontentloaded" });
-    await page.getByRole("link", { name: /entregas|submissions/i }).first().click();
-    await page.waitForURL(/\/entregas/, { timeout: 15000 });
     const openBtn = page.getByRole("link", { name: /abrir|open|obrir/i }).first();
     try {
       await expect(openBtn).toBeVisible({ timeout: 15000 });
     } catch {
       test.skip(true, "No submissions");
-      return;
     }
     await openBtn.click();
     await page.waitForURL(/\/entregas\/[^/]+/, { timeout: 15000 });
 
     const save = page.getByRole("button", { name: /guardar comentario|save comment/i });
     await expect(save).toBeDisabled();
+  });
+});
+
+test.describe("al-alza student pieza submit", () => {
+  test("student can open Al alza and submit or update pieza", async ({ page }) => {
+    try {
+      await loginAsBrowserOnHost(page, SHIFT_ORIGIN, SHIFT_STUDENT.email, SHIFT_STUDENT.password);
+    } catch {
+      test.skip(true, "Lucía login unavailable (backend/seed not running)");
+    }
+
+    await page.goto(`${SHIFT_ORIGIN}/es/portal/cursos`, { waitUntil: "domcontentloaded" });
+    const courseLink = page.getByRole("link", { name: /Al alza/i }).first();
+    try {
+      await expect(courseLink).toBeVisible({ timeout: 15000 });
+    } catch {
+      test.skip(true, "Al alza not listed in portal");
+    }
+    await courseLink.click();
+    await page.waitForURL(/\/portal\/cursos\/[^/]+/, { timeout: 15000 });
+
+    const enroll = page.getByRole("button", { name: /inscribirse|enroll|inscriure/i });
+    if (await enroll.isVisible().catch(() => false)) {
+      await enroll.click();
+      await expect(page.getByText(/progreso|progress|progrés/i).first()).toBeVisible({ timeout: 15000 });
+    }
+
+    await expect(page.getByRole("heading", { name: /piezas|pieces|peces/i }).first()).toBeVisible({
+      timeout: 15000,
+    });
+    const piece = `Pieza demo estudiante ${Date.now()}`;
+    const textarea = page.locator("textarea").first();
+    await expect(textarea).toBeVisible({ timeout: 15000 });
+    await textarea.fill(piece);
+    await page.getByRole("button", { name: /entregar|submit|lliurar|actualizar|update/i }).first().click();
+    await expect(page.getByText(/entrega guardada|submission saved|lliurament desat/i).first()).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(textarea).toHaveValue(piece);
   });
 });
