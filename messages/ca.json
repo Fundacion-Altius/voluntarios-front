@@ -268,7 +268,7 @@
   },
   "login": {
     "titulo": "Iniciar sessió",
-    "subtitulo": "Accedeix amb el teu compte de Fundación Altius",
+    "subtitulo": "Accedeix amb el teu compte de {org}",
     "placeholderEmail": "Email",
     "placeholderContrasena": "Contrasenya",
     "olvidasteContrasena": "Has oblidat la contrasenya?",

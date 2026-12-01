@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Link } from '@/i18n/navigation';
 import { getCSRFTokenFromCookie } from '@/app/utils';
 import { parseTenantSlugFromHost, isAuthHost, getAuthHost } from '@/lib/tenantHost';
+import { fetchTenantOrgName, orgNameForTenantSlug } from './loginTenantBrand';
 
 /** User statuses that cannot log in, mapped to their `login` i18n message key. */
 const STATUS_ERROR_KEYS: Record<string, 'statusCandidate' | 'statusInactive' | 'statusOnReserve'> = {
@@ -42,7 +43,15 @@ function OrDivider({ label }: { label: string }) {
   );
 }
 
-export function LoginForm({ hasGoogle, hasAzure }: { hasGoogle: boolean; hasAzure: boolean }) {
+export function LoginForm({
+  hasGoogle,
+  hasAzure,
+  initialOrgName = 'Fundación Altius',
+}: {
+  hasGoogle: boolean;
+  hasAzure: boolean;
+  initialOrgName?: string;
+}) {
   const [googleLoading, setGoogleLoading] = useState(false);
   const searchParams = useSearchParams();
   const error = searchParams.get('error');
@@ -62,6 +71,7 @@ export function LoginForm({ hasGoogle, hasAzure }: { hasGoogle: boolean; hasAzur
   // Detect current host and tenant
   const [currentHost, setCurrentHost] = useState('');
   const [tenantSlug, setTenantSlug] = useState<string | null>(null);
+  const [tenantOrgName, setTenantOrgName] = useState(initialOrgName);
   const [isOnAuthHost, setIsOnAuthHost] = useState(false);
 
   useEffect(() => {
@@ -71,6 +81,12 @@ export function LoginForm({ hasGoogle, hasAzure }: { hasGoogle: boolean; hasAzur
       const { slug } = parseTenantSlugFromHost(host);
       setTenantSlug(slug);
       setIsOnAuthHost(isAuthHost(host));
+      setTenantOrgName(orgNameForTenantSlug(slug));
+      if (slug) {
+        void fetchTenantOrgName(slug).then((name) => {
+          if (name) setTenantOrgName(name);
+        });
+      }
     }
   }, []);
 
@@ -147,13 +163,28 @@ export function LoginForm({ hasGoogle, hasAzure }: { hasGoogle: boolean; hasAzur
     }
   };
 
+  // ISC ships its own mark under public/tenants/… (seeded from impactsocialcup.com favicon).
+  const logoSrc =
+    tenantSlug === 'impactsocialcup' ? '/tenants/impactsocialcup/logo.png' : '/logo.png';
+  const logoSize =
+    tenantSlug === 'impactsocialcup'
+      ? { width: 160, height: 160 }
+      : { width: 400, height: 100 };
+
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-4">
-      <Image alt="logo" src="/logo.png" width={400} height={100} className="logo" priority />
+      <Image
+        alt="logo"
+        src={logoSrc}
+        width={logoSize.width}
+        height={logoSize.height}
+        className="logo object-contain"
+        priority
+      />
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <CardTitle>{t('titulo')}</CardTitle>
-          <CardDescription>{t('subtitulo')}</CardDescription>
+          <CardDescription>{t('subtitulo', { org: tenantOrgName })}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col items-center gap-4">
           <LoginErrorBanner error={error} credError={credError} t={t} />

@@ -268,7 +268,7 @@
   },
   "login": {
     "titulo": "Sign in",
-    "subtitulo": "Access your Fundación Altius account",
+    "subtitulo": "Sign in with your {org} account",
     "placeholderEmail": "Email",
     "placeholderContrasena": "Password",
     "olvidasteContrasena": "Forgot your password?",
