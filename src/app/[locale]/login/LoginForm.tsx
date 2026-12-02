@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Link } from '@/i18n/navigation';
 import { getCSRFTokenFromCookie } from '@/app/utils';
 import { parseTenantSlugFromHost, isAuthHost, getAuthHost } from '@/lib/tenantHost';
+import { staffLandingPath } from '@/lib/staffLanding';
 import { fetchTenantOrgName, loginLogoForTenantSlug, orgNameForTenantSlug } from './loginTenantBrand';
 
 /** User statuses that cannot log in, mapped to their `login` i18n message key. */
@@ -139,8 +140,7 @@ export function LoginForm({
 
     await updateSession();
 
-    const target = data.user?.role === 'general' ? '/portal' : '/admin/dashboard';
-    router.push(target);
+    router.push(staffLandingPath(data.user?.role));
     return false;
   };
 
