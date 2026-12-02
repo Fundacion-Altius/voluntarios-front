@@ -1,8 +1,10 @@
 import {
   assertUploadableVideo,
+  blobToFile,
   detectGrabarSupport,
   formatGrabarClock,
   GRABAR_MAX_BYTES,
+  normalizeVideoMime,
 } from "./grabarFeedbackMedia";
 
 describe("grabarFeedbackMedia", () => {
@@ -38,5 +40,22 @@ describe("grabarFeedbackMedia", () => {
   it("accepts webm under cap", () => {
     const ok = new File([new Uint8Array(10)], "x.webm", { type: "video/webm" });
     expect(assertUploadableVideo(ok)).toBeNull();
+  });
+
+  it("normalizes MediaRecorder codec-suffixed MIME to base type", () => {
+    expect(normalizeVideoMime("video/webm;codecs=vp9,opus")).toBe("video/webm");
+    expect(normalizeVideoMime("video/webm;codecs=vp8,opus")).toBe("video/webm");
+    expect(normalizeVideoMime(" video/mp4 ; codecs=\"avc1.42E01E\" ")).toBe("video/mp4");
+  });
+
+  it("accepts codec-suffixed webm as uploadable and strips codecs in blobToFile", () => {
+    const recorded = new File([new Uint8Array(10)], "rec.webm", {
+      type: "video/webm;codecs=vp9,opus",
+    });
+    expect(assertUploadableVideo(recorded)).toBeNull();
+
+    const file = blobToFile(new Blob([new Uint8Array(10)], { type: "video/webm;codecs=vp9,opus" }), "video/webm;codecs=vp9,opus");
+    expect(file.type).toBe("video/webm");
+    expect(assertUploadableVideo(file)).toBeNull();
   });
 });

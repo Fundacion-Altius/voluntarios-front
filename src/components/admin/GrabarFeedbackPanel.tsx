@@ -70,8 +70,14 @@ export function GrabarFeedbackPanel({ busy, onUploadFile }: Props) {
       onAutoStop: ({ blob, mime }) => {
         sessionRef.current = null;
         const file = blobToFile(blob, mime);
-        if (assertUploadableVideo(file) === "too_large") {
+        const problem = assertUploadableVideo(file);
+        if (problem === "too_large") {
           setLocalError(t("grabarTooLarge", { mb: Math.round(GRABAR_MAX_BYTES / (1024 * 1024)) }));
+          setPhase("warn");
+          return;
+        }
+        if (problem === "unsupported") {
+          setLocalError(t("grabarBadMime"));
           setPhase("warn");
           return;
         }
@@ -99,8 +105,13 @@ export function GrabarFeedbackPanel({ busy, onUploadFile }: Props) {
 
   const handleAttach = async () => {
     if (!pendingFile || busy) return;
-    if (assertUploadableVideo(pendingFile) === "too_large") {
+    const problem = assertUploadableVideo(pendingFile);
+    if (problem === "too_large") {
       setLocalError(t("grabarTooLarge", { mb: Math.round(GRABAR_MAX_BYTES / (1024 * 1024)) }));
+      return;
+    }
+    if (problem === "unsupported") {
+      setLocalError(t("grabarBadMime"));
       return;
     }
     try {

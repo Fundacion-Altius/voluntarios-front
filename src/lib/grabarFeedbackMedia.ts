@@ -4,6 +4,11 @@ export const GRABAR_MAX_BYTES = 80 * 1024 * 1024;
 export const GRABAR_ACCEPT_MIME = "video/mp4,video/webm,video/quicktime" as const;
 export const GRABAR_ALLOWED_MIME = new Set(["video/mp4", "video/webm", "video/quicktime"]);
 
+/** Strip `;codecs=…` / parameters so MediaRecorder types match upload allowlist. */
+export function normalizeVideoMime(mime: string): string {
+  return mime.split(";")[0]?.trim().toLowerCase() || "";
+}
+
 export type GrabarSupport = "supported" | "unsupported";
 
 export function detectGrabarSupport(userAgent = typeof navigator !== "undefined" ? navigator.userAgent : ""): GrabarSupport {
@@ -27,7 +32,8 @@ export function formatGrabarClock(ms: number): string {
 }
 
 export function assertUploadableVideo(file: File): string | null {
-  if (!GRABAR_ALLOWED_MIME.has(file.type) && file.type !== "") {
+  const base = normalizeVideoMime(file.type);
+  if (base && !GRABAR_ALLOWED_MIME.has(base)) {
     return "unsupported";
   }
   if (file.size > GRABAR_MAX_BYTES) {
@@ -218,6 +224,8 @@ export async function startGrabarSession(opts: {
 }
 
 export function blobToFile(blob: Blob, mime: string): File {
-  const ext = mime.includes("mp4") ? "mp4" : "webm";
-  return new File([blob], `grabar-feedback.${ext}`, { type: mime || "video/webm" });
+  const base = normalizeVideoMime(mime) || "video/webm";
+  const allowed = GRABAR_ALLOWED_MIME.has(base) ? base : "video/webm";
+  const ext = allowed.includes("mp4") ? "mp4" : allowed.includes("quicktime") ? "mov" : "webm";
+  return new File([blob], `grabar-feedback.${ext}`, { type: allowed });
 }
