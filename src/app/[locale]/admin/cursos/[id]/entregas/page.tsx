@@ -1,35 +1,26 @@
 "use client";
 
+import type { SortingState } from "@tanstack/react-table";
 import { ArrowLeft } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/app/auth/useAuth";
 import { StudentAvatar } from "@/components/courses/StudentAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataTable } from "@/components/ui/data-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Link, useRouter } from "@/i18n/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { apiClient, apiUrl } from "@/lib/apiClient";
-
-type FeedbackTrack = "live_viernes" | "async_eligible";
-
-interface SubmissionListItem {
-  id: string;
-  assignment_id: string;
-  assignment_title: string;
-  user_id: string;
-  student_display_name: string;
-  student_email: string;
-  status: string;
-  evaluation_status?: "pending_evaluation" | "evaluated";
-  submitted_at: string;
-  rank?: number | null;
-  weighted_average?: number | null;
-  feedback_track?: FeedbackTrack | null;
-  score_source?: string | null;
-}
+import {
+  createEntregaColumns,
+  formatAverage,
+  trackBadgeLabel,
+  type FeedbackTrack,
+  type SubmissionListItem,
+} from "./columns";
 
 interface RankingEntry {
   rank: number;
@@ -60,109 +51,17 @@ function normalizeList(payload: unknown): SubmissionListItem[] {
   return [];
 }
 
-function trackBadgeLabel(track: FeedbackTrack | null | undefined, t: (key: string) => string): string | null {
-  if (track === "live_viernes") return t("liveViernes");
-  if (track === "async_eligible") return t("asyncElegible");
-  return null;
-}
-
-function formatAverage(value: number | null | undefined): string {
-  if (value == null || Number.isNaN(value)) return "—";
-  return value.toFixed(2);
-}
-
-function LoadingRows() {
-  return (
-    <>
-      {Array.from({ length: 3 }).map((_, i) => (
-        <TableRow key={i}>
-          {Array.from({ length: 5 }).map((_, j) => (
-            <TableCell key={j}>
-              <Skeleton className="h-4 w-full" />
-            </TableCell>
-          ))}
-        </TableRow>
-      ))}
-    </>
-  );
-}
-
-function SubmissionRows({
-  items,
-  courseId,
-  openLabel,
-  t,
-}: {
-  items: SubmissionListItem[];
-  courseId: string;
-  openLabel: string;
-  t: (key: string) => string;
-}) {
-  return (
-    <>
-      {items.map((row) => {
-        const track = trackBadgeLabel(row.feedback_track, t);
-        return (
-          <TableRow key={row.id}>
-            <TableCell className="font-medium">
-              <div className="flex items-center gap-3">
-                <StudentAvatar name={row.student_display_name} email={row.student_email} />
-                <div className="min-w-0">
-                  <div>{row.student_display_name}</div>
-                  <div className="text-xs text-muted-foreground">{row.student_email}</div>
-                </div>
-              </div>
-            </TableCell>
-            <TableCell>{row.assignment_title}</TableCell>
-            <TableCell>
-              <div className="flex flex-col gap-1">
-                <Badge variant="secondary">{row.status}</Badge>
-                {row.rank != null ? (
-                  <Badge variant="outline" data-testid="list-rank">
-                    {t("rank")} #{row.rank}
-                  </Badge>
-                ) : null}
-                {track ? (
-                  <Badge variant="outline" data-testid="list-track">
-                    {track}
-                  </Badge>
-                ) : null}
-              </div>
-            </TableCell>
-            <TableCell className="text-muted-foreground">{formatAverage(row.weighted_average)}</TableCell>
-            <TableCell className="text-right">
-              <Button variant="outline" size="sm" asChild>
-                <Link href={`/admin/cursos/${courseId}/entregas/${row.id}`}>{openLabel}</Link>
-              </Button>
-            </TableCell>
-          </TableRow>
-        );
-      })}
-    </>
-  );
-}
-
-function tableBody(opts: {
-  isLoading: boolean;
-  items: SubmissionListItem[];
-  courseId: string;
-  emptyLabel: string;
-  openLabel: string;
-  t: (key: string) => string;
-}): ReactNode {
-  if (opts.isLoading) return <LoadingRows />;
-  if (opts.items.length === 0) {
-    return (
-      <TableRow>
-        <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
-          {opts.emptyLabel}
-        </TableCell>
-      </TableRow>
-    );
+function sortValue(item: SubmissionListItem, id: string): string | number {
+  if (id === "student_display_name") return item.student_display_name;
+  if (id === "assignment_title") return item.assignment_title;
+  if (id === "status") return item.status;
+  if (id === "submitted_at") return item.submitted_at;
+  if (id === "weighted_average") {
+    return item.weighted_average == null || Number.isNaN(item.weighted_average)
+      ? Number.NEGATIVE_INFINITY
+      : item.weighted_average;
   }
-  return (
-    <SubmissionRows items={opts.items} courseId={opts.courseId} openLabel={opts.openLabel} t={opts.t} />
-  );
+  return "";
 }
 
 async function loadRankingsForStaff(
@@ -194,6 +93,7 @@ async function loadRankingsForStaff(
 
 export default function CursoEntregasPage() {
   const t = useTranslations("admin.cursos");
+  const locale = useLocale();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const router = useRouter();
   const params = useParams();
@@ -203,6 +103,35 @@ export default function CursoEntregasPage() {
   const [rankings, setRankings] = useState<AssignmentRanking[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [sorting, setSorting] = useState<SortingState>([{ id: "submitted_at", desc: true }]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const columns = useMemo(() => createEntregaColumns(t, locale, courseId), [t, locale, courseId]);
+
+  const sorted = useMemo(() => {
+    if (sorting.length === 0) return items;
+    const { id, desc } = sorting[0];
+    return [...items].sort((a, b) => {
+      const av = sortValue(a, id);
+      const bv = sortValue(b, id);
+      let cmp = 0;
+      if (typeof av === "number" && typeof bv === "number") {
+        cmp = av - bv;
+      } else {
+        cmp = String(av).localeCompare(String(bv), locale, {
+          numeric: true,
+          sensitivity: "base",
+        });
+      }
+      return desc ? -cmp : cmp;
+    });
+  }, [items, sorting, locale]);
+
+  const total = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize) || 1);
+  const safePage = Math.min(page, totalPages);
+  const pageData = sorted.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const loadSubmissions = async () => {
     setIsLoading(true);
@@ -256,28 +185,27 @@ export default function CursoEntregasPage() {
 
       {error ? <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</div> : null}
 
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("estudiante")}</TableHead>
-              <TableHead>{t("pieza")}</TableHead>
-              <TableHead>{t("estado")}</TableHead>
-              <TableHead>{t("mediaPonderada")}</TableHead>
-              <TableHead className="text-right" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {tableBody({
-              isLoading,
-              items,
-              courseId,
-              emptyLabel: t("sinEntregas"),
-              openLabel: t("abrirEntrega"),
-              t,
-            })}
-          </TableBody>
-        </Table>
+      <div data-testid="entregas-data-table">
+        <DataTable
+          columns={columns}
+          data={pageData}
+          total={total}
+          page={safePage}
+          pageSize={pageSize}
+          totalPages={totalPages}
+          isLoading={isLoading}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          onSortingChange={(next) => {
+            setSorting(next);
+            setPage(1);
+          }}
+          sorting={sorting}
+          emptyMessage={t("sinEntregas")}
+        />
       </div>
 
       {!isLoading && rankings.length > 0 ? (

@@ -1140,6 +1140,7 @@
       "sinEntregas": "No submissions yet",
       "estudiante": "Student",
       "pieza": "Assignment",
+      "fechaEntrega": "Submitted at",
       "abrirEntrega": "Open",
       "informeRubrica": "Rubric report",
       "autoInforme": "Automatic report",
