@@ -74,6 +74,20 @@ test.describe("al-alza-ta-lms-demo primary course", () => {
     await page.getByRole("textbox").fill(comment);
     await page.getByRole("button", { name: /guardar comentario|save comment/i }).click();
     await expect(page.getByText(comment).first()).toBeVisible({ timeout: 15000 });
+
+    // Grabar feedback control next to upload (Chrome/Edge path) or Safari fallback
+    const grabar = page.getByTestId("grabar-feedback");
+    const fallback = page.getByTestId("grabar-fallback");
+    const uploadBtn = page.getByTestId("feedback-video-upload");
+    if (await grabar.isVisible().catch(() => false)) {
+      await expect(uploadBtn).toBeVisible();
+      await grabar.click();
+      await expect(page.getByTestId("grabar-warn")).toBeVisible({ timeout: 10000 });
+      await expect(page.getByText(/10/)).toBeVisible();
+    } else {
+      await expect(fallback).toBeVisible({ timeout: 10000 });
+      await expect(fallback.getByRole("button", { name: /subir vídeo|upload video|pujar vídeo/i })).toBeVisible();
+    }
   });
 });
 

@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/app/auth/useAuth";
+import { GrabarFeedbackPanel } from "@/components/admin/GrabarFeedbackPanel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -218,13 +219,16 @@ export default function EntregaDetailPage() {
         form,
       );
       if (!result.success) {
-        setError(result.error || t("errorSubirVideo"));
-        return;
+        const message = result.error || t("errorSubirVideo");
+        setError(message);
+        throw new Error(message);
       }
       setSuccessMsg(t("videoSubido"));
       await fetchDetail();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t("errorSubirVideo"));
+      const message = err instanceof Error ? err.message : t("errorSubirVideo");
+      setError(message);
+      throw err instanceof Error ? err : new Error(message);
     } finally {
       setUploadingVideo(false);
     }
@@ -332,12 +336,7 @@ export default function EntregaDetailPage() {
                 <track kind="captions" />
               </video>
             ) : null}
-            <input
-              type="file"
-              accept="video/mp4,video/webm,video/quicktime"
-              disabled={uploadingVideo}
-              onChange={(e) => void handleVideoUpload(e.target.files?.[0] ?? null)}
-            />
+            <GrabarFeedbackPanel busy={uploadingVideo} onUploadFile={async (file) => handleVideoUpload(file)} />
           </section>
         </div>
       )}
