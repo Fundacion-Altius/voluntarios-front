@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
 import { useAuth } from "@/app/auth/useAuth";
+import { StudentAvatar } from "@/components/courses/StudentAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -104,8 +105,13 @@ function SubmissionRows({
         return (
           <TableRow key={row.id}>
             <TableCell className="font-medium">
-              <div>{row.student_display_name}</div>
-              <div className="text-xs text-muted-foreground">{row.student_email}</div>
+              <div className="flex items-center gap-3">
+                <StudentAvatar name={row.student_display_name} email={row.student_email} />
+                <div className="min-w-0">
+                  <div>{row.student_display_name}</div>
+                  <div className="text-xs text-muted-foreground">{row.student_email}</div>
+                </div>
+              </div>
             </TableCell>
             <TableCell>{row.assignment_title}</TableCell>
             <TableCell>
@@ -297,8 +303,13 @@ export default function CursoEntregasPage() {
                         <TableRow key={entry.submission_id}>
                           <TableCell>#{entry.rank}</TableCell>
                           <TableCell>
-                            <div className="font-medium">{entry.student_display_name}</div>
-                            <div className="text-xs text-muted-foreground">{entry.student_email}</div>
+                            <div className="flex items-center gap-3">
+                              <StudentAvatar name={entry.student_display_name} email={entry.student_email} />
+                              <div className="min-w-0">
+                                <div className="font-medium">{entry.student_display_name}</div>
+                                <div className="text-xs text-muted-foreground">{entry.student_email}</div>
+                              </div>
+                            </div>
                           </TableCell>
                           <TableCell>{formatAverage(entry.weighted_average)}</TableCell>
                           <TableCell>{track ? <Badge variant="outline">{track}</Badge> : null}</TableCell>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { apiClient, apiUrl } from "@/lib/apiClient";
+import { StudentAvatar } from "@/components/courses/StudentAvatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -164,7 +165,12 @@ function StudentRankingBoard({
             {entries.map((entry) => (
               <TableRow key={entry.submission_id}>
                 <TableCell>#{entry.rank}</TableCell>
-                <TableCell>{entry.student_display_name}</TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-3">
+                    <StudentAvatar name={entry.student_display_name} email={entry.student_email} />
+                    <span>{entry.student_display_name}</span>
+                  </div>
+                </TableCell>
                 <TableCell>{formatAverage(entry.weighted_average)}</TableCell>
               </TableRow>
             ))}
