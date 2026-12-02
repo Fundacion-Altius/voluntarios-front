@@ -82,6 +82,9 @@ test.describe("al-alza-ta-lms-demo primary course", () => {
     await expect(grabar.or(fallback)).toBeVisible({ timeout: 15000 });
     if (await grabar.isVisible().catch(() => false)) {
       await expect(uploadBtn).toBeVisible();
+      await expect(page.getByTestId("grabar-bubble-corner")).toContainText(
+        /esquina inferior derecha|bottom-right|angle inferior dret/i,
+      );
       await grabar.click();
       const warn = page.getByTestId("grabar-warn");
       // Remount races can swallow the first click; retry once if idle controls remain.
@@ -91,6 +94,7 @@ test.describe("al-alza-ta-lms-demo primary course", () => {
       await expect(warn).toBeVisible({ timeout: 10000 });
       // Scope to warn — page also has "10 respuestas…" in rubric title/cells.
       await expect(warn).toContainText(/10/);
+      await expect(warn).toContainText(/esquina inferior derecha|bottom-right|angle inferior dret/i);
     } else {
       await expect(fallback).toBeVisible({ timeout: 10000 });
       await expect(fallback.getByRole("button", { name: /subir vídeo|upload video|pujar vídeo/i })).toBeVisible();

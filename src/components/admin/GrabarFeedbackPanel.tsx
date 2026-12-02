@@ -153,19 +153,24 @@ export function GrabarFeedbackPanel({ busy, onUploadFile }: Props) {
       {localError ? <p className="text-sm text-destructive">{localError}</p> : null}
 
       {phase === "idle" ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={busy}
-            data-testid="feedback-video-upload"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            {t("subirVideo")}
-          </Button>
-          <Button type="button" disabled={busy} data-testid="grabar-feedback" onClick={() => setPhase("warn")}>
-            {t("grabarFeedback")}
-          </Button>
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground" data-testid="grabar-bubble-corner">
+            {t("grabarBubbleCorner")}
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy}
+              data-testid="feedback-video-upload"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {t("subirVideo")}
+            </Button>
+            <Button type="button" disabled={busy} data-testid="grabar-feedback" onClick={() => setPhase("warn")}>
+              {t("grabarFeedback")}
+            </Button>
+          </div>
         </div>
       ) : null}
 
