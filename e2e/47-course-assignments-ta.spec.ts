@@ -79,10 +79,15 @@ test.describe("al-alza-ta-lms-demo primary course", () => {
     const grabar = page.getByTestId("grabar-feedback");
     const fallback = page.getByTestId("grabar-fallback");
     const uploadBtn = page.getByTestId("feedback-video-upload");
+    await expect(grabar.or(fallback)).toBeVisible({ timeout: 15000 });
     if (await grabar.isVisible().catch(() => false)) {
       await expect(uploadBtn).toBeVisible();
       await grabar.click();
       const warn = page.getByTestId("grabar-warn");
+      // Remount races can swallow the first click; retry once if idle controls remain.
+      if (!(await warn.isVisible().catch(() => false))) {
+        await grabar.click();
+      }
       await expect(warn).toBeVisible({ timeout: 10000 });
       // Scope to warn — page also has "10 respuestas…" in rubric title/cells.
       await expect(warn).toContainText(/10/);

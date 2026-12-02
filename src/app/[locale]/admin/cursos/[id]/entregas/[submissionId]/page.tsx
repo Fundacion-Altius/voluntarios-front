@@ -157,8 +157,9 @@ export default function EntregaDetailPage() {
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
 
-  const fetchDetail = useCallback(async () => {
-    setIsLoading(true);
+  const fetchDetail = useCallback(async (opts?: { soft?: boolean }) => {
+    // Soft refresh keeps GrabarFeedbackPanel mounted (warn/record UI survives comment/video saves).
+    if (!opts?.soft) setIsLoading(true);
     setError("");
     try {
       const result = await apiClient<SubmissionDetail>(apiUrl(`/api/courses/${courseId}/submissions/${submissionId}`));
@@ -172,7 +173,7 @@ export default function EntregaDetailPage() {
       setError(err instanceof Error ? err.message : t("errorCargarEntregas"));
       setDetail(null);
     } finally {
-      setIsLoading(false);
+      if (!opts?.soft) setIsLoading(false);
     }
   }, [courseId, submissionId, t]);
 
@@ -198,7 +199,7 @@ export default function EntregaDetailPage() {
       }
       setCommentBody("");
       setSuccessMsg(t("comentarioGuardado"));
-      await fetchDetail();
+      await fetchDetail({ soft: true });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t("errorGuardarComentario"));
     } finally {
@@ -224,7 +225,7 @@ export default function EntregaDetailPage() {
         throw new Error(message);
       }
       setSuccessMsg(t("videoSubido"));
-      await fetchDetail();
+      await fetchDetail({ soft: true });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t("errorSubirVideo");
       setError(message);
