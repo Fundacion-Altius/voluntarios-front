@@ -3,8 +3,12 @@ import {
   blobToFile,
   detectGrabarSupport,
   formatGrabarClock,
+  GRABAR_BUBBLE_RING_FROM,
+  GRABAR_BUBBLE_RING_RATIO,
+  GRABAR_BUBBLE_RING_TO,
   GRABAR_MAX_BYTES,
   normalizeVideoMime,
+  paintGrabarCameraBubble,
 } from "./grabarFeedbackMedia";
 
 describe("grabarFeedbackMedia", () => {
@@ -46,6 +50,42 @@ describe("grabarFeedbackMedia", () => {
     expect(normalizeVideoMime("video/webm;codecs=vp9,opus")).toBe("video/webm");
     expect(normalizeVideoMime("video/webm;codecs=vp8,opus")).toBe("video/webm");
     expect(normalizeVideoMime(" video/mp4 ; codecs=\"avc1.42E01E\" ")).toBe("video/mp4");
+  });
+
+  it("uses Klaruk purple gradient ring tokens (not plain white)", () => {
+    expect(GRABAR_BUBBLE_RING_FROM.toLowerCase()).toBe("#3d3fa8");
+    expect(GRABAR_BUBBLE_RING_TO.toLowerCase()).toBe("#9fa2ff");
+    expect(GRABAR_BUBBLE_RING_FROM.toLowerCase()).not.toBe("#fff");
+    expect(GRABAR_BUBBLE_RING_TO.toLowerCase()).not.toBe("#ffffff");
+    expect(GRABAR_BUBBLE_RING_RATIO).toBeGreaterThan(0);
+  });
+
+  it("paints camera bubble with gradient fill then clipped face", () => {
+    const calls: string[] = [];
+    const ctx = {
+      createLinearGradient: () => {
+        calls.push("gradient");
+        return { addColorStop: () => undefined };
+      },
+      beginPath: () => calls.push("beginPath"),
+      arc: () => calls.push("arc"),
+      fill: () => calls.push("fill"),
+      stroke: () => calls.push("stroke"),
+      save: () => calls.push("save"),
+      restore: () => calls.push("restore"),
+      closePath: () => undefined,
+      clip: () => calls.push("clip"),
+      drawImage: () => calls.push("drawImage"),
+      fillStyle: "",
+      strokeStyle: "",
+      lineWidth: 0,
+    } as unknown as CanvasRenderingContext2D;
+    paintGrabarCameraBubble(ctx, {} as CanvasImageSource, 1280, 720);
+    expect(calls).toContain("gradient");
+    expect(calls).toContain("fill");
+    expect(calls).toContain("clip");
+    expect(calls).toContain("drawImage");
+    expect(calls.indexOf("fill")).toBeLessThan(calls.indexOf("clip"));
   });
 
   it("accepts codec-suffixed webm as uploadable and strips codecs in blobToFile", () => {

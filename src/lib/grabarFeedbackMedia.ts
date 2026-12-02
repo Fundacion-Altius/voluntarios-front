@@ -4,6 +4,58 @@ export const GRABAR_MAX_BYTES = 80 * 1024 * 1024;
 export const GRABAR_ACCEPT_MIME = "video/mp4,video/webm,video/quicktime" as const;
 export const GRABAR_ALLOWED_MIME = new Set(["video/mp4", "video/webm", "video/quicktime"]);
 
+/**
+ * Camera bubble chrome — ShiftCitizen acerca-de avatar ring shape
+ * (padding gradient disc), Klaruk brand purple accents (not plain white).
+ * Matches globals `--primary` / light panel primary.
+ */
+export const GRABAR_BUBBLE_RING_FROM = "#3d3fa8";
+export const GRABAR_BUBBLE_RING_TO = "#9fa2ff";
+/** Ring thickness as a fraction of bubble diameter (~3px on a 160px avatar). */
+export const GRABAR_BUBBLE_RING_RATIO = 0.025;
+
+/** Draw Loom-style circular camera inset with Klaruk gradient ring. */
+export function paintGrabarCameraBubble(
+  ctx: CanvasRenderingContext2D,
+  camVideo: CanvasImageSource,
+  canvasW: number,
+  canvasH: number,
+): void {
+  const bubble = Math.min(canvasW, canvasH) * 0.22;
+  const x = canvasW - bubble - 24;
+  const y = canvasH - bubble - 24;
+  const cx = x + bubble / 2;
+  const cy = y + bubble / 2;
+  const ring = Math.max(3, bubble * GRABAR_BUBBLE_RING_RATIO);
+  const outerR = bubble / 2;
+  const innerR = Math.max(1, outerR - ring);
+
+  const grad = ctx.createLinearGradient(x, y, x + bubble, y + bubble);
+  grad.addColorStop(0, GRABAR_BUBBLE_RING_FROM);
+  grad.addColorStop(1, GRABAR_BUBBLE_RING_TO);
+
+  // Outer gradient disc (= CSS padding ring behind the photo)
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Soft brand halo outside the disc
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR + 1.5, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(61, 63, 168, 0.35)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(camVideo, cx - innerR, cy - innerR, innerR * 2, innerR * 2);
+  ctx.restore();
+}
+
 /** Strip `;codecs=…` / parameters so MediaRecorder types match upload allowlist. */
 export function normalizeVideoMime(mime: string): string {
   return mime.split(";")[0]?.trim().toLowerCase() || "";
@@ -146,21 +198,7 @@ export async function startGrabarSession(opts: {
       ctx.drawImage(screenVideo, 0, 0, canvas.width, canvas.height);
     }
     if (camVideo.videoWidth) {
-      const bubble = Math.min(canvas.width, canvas.height) * 0.22;
-      const x = canvas.width - bubble - 24;
-      const y = canvas.height - bubble - 24;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(x + bubble / 2, y + bubble / 2, bubble / 2, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      ctx.drawImage(camVideo, x, y, bubble, bubble);
-      ctx.restore();
-      ctx.beginPath();
-      ctx.arc(x + bubble / 2, y + bubble / 2, bubble / 2, 0, Math.PI * 2);
-      ctx.strokeStyle = "#fff";
-      ctx.lineWidth = 4;
-      ctx.stroke();
+      paintGrabarCameraBubble(ctx, camVideo, canvas.width, canvas.height);
     }
     raf = requestAnimationFrame(draw);
   };
