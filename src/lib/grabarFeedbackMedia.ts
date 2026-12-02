@@ -83,6 +83,19 @@ export function formatGrabarClock(ms: number): string {
   return `${m}:${s}`;
 }
 
+/**
+ * Recording-time budget (not wall clock). When `segmentStartedAt` is null the
+ * session is paused — elapsed stays at `accumulatedMs` until resume.
+ */
+export function computeGrabarElapsedMs(opts: {
+  accumulatedMs: number;
+  segmentStartedAt: number | null;
+  now: number;
+}): number {
+  if (opts.segmentStartedAt == null) return Math.max(0, opts.accumulatedMs);
+  return Math.max(0, opts.accumulatedMs + (opts.now - opts.segmentStartedAt));
+}
+
 export function assertUploadableVideo(file: File): string | null {
   const base = normalizeVideoMime(file.type);
   if (base && !GRABAR_ALLOWED_MIME.has(base)) {
@@ -104,6 +117,9 @@ function pickRecorderMime(): string | undefined {
 
 export type GrabarSession = {
   stop: () => void;
+  pause: () => void;
+  resume: () => void;
+  isPaused: () => boolean;
   previewStream: MediaStream;
 };
 
@@ -115,9 +131,11 @@ export type GrabarSessionResult = {
 /**
  * Loom-style: display (Klaruk) + camera bubble + mic-only.
  * Rejects camera-only — display track is required.
+ * The 10-minute budget counts only MediaRecorder "recording" time (pause freezes it).
  */
 export async function startGrabarSession(opts: {
   onTick: (elapsedMs: number) => void;
+  onPausedChange?: (paused: boolean) => void;
   onAutoStop: (result: GrabarSessionResult) => void;
   onError: (code: "display_denied" | "camera_denied" | "compose_failed") => void;
 }): Promise<GrabarSession | null> {
@@ -127,13 +145,26 @@ export async function startGrabarSession(opts: {
   let recorder: MediaRecorder | null = null;
   let raf = 0;
   let tickTimer = 0;
-  let startedAt = 0;
+  /** Ms already committed while previously recording (excludes current open segment). */
+  let accumulatedMs = 0;
+  /** Wall-clock start of the current recording segment; null while paused. */
+  let segmentStartedAt: number | null = null;
+  let paused = false;
   const chunks: Blob[] = [];
+
+  const elapsedNow = () =>
+    computeGrabarElapsedMs({
+      accumulatedMs,
+      segmentStartedAt,
+      now: Date.now(),
+    });
 
   const cleanup = () => {
     if (raf) cancelAnimationFrame(raf);
     if (tickTimer) window.clearInterval(tickTimer);
     recorder = null;
+    paused = false;
+    segmentStartedAt = null;
     for (const stream of [mixedStream, displayStream, cameraStream]) {
       stream?.getTracks().forEach((t) => t.stop());
     }
@@ -238,6 +269,11 @@ export async function startGrabarSession(opts: {
       cleanup();
       return;
     }
+    // Commit open segment before stop so ticks stay consistent if stop is slow.
+    if (segmentStartedAt != null) {
+      accumulatedMs = elapsedNow();
+      segmentStartedAt = null;
+    }
     recorder.onstop = finishWithBlob;
     try {
       recorder.stop();
@@ -246,9 +282,36 @@ export async function startGrabarSession(opts: {
     }
   };
 
-  startedAt = Date.now();
+  const pause = () => {
+    if (!recorder || paused || recorder.state !== "recording") return;
+    try {
+      recorder.pause();
+    } catch {
+      return;
+    }
+    accumulatedMs = elapsedNow();
+    segmentStartedAt = null;
+    paused = true;
+    opts.onTick(accumulatedMs);
+    opts.onPausedChange?.(true);
+  };
+
+  const resume = () => {
+    if (!recorder || !paused || recorder.state !== "paused") return;
+    try {
+      recorder.resume();
+    } catch {
+      return;
+    }
+    segmentStartedAt = Date.now();
+    paused = false;
+    opts.onPausedChange?.(false);
+    opts.onTick(elapsedNow());
+  };
+
+  segmentStartedAt = Date.now();
   tickTimer = window.setInterval(() => {
-    const elapsed = Date.now() - startedAt;
+    const elapsed = elapsedNow();
     opts.onTick(elapsed);
     if (elapsed >= GRABAR_MAX_MS) stopAndFinish();
   }, 250);
@@ -258,6 +321,9 @@ export async function startGrabarSession(opts: {
   return {
     previewStream: mixedStream,
     stop: stopAndFinish,
+    pause,
+    resume,
+    isPaused: () => paused,
   };
 }
 

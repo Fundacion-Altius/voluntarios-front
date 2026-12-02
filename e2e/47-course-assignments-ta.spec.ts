@@ -94,6 +94,7 @@ test.describe("al-alza-ta-lms-demo primary course", () => {
       await expect(warn).toBeVisible({ timeout: 10000 });
       // Scope to warn — page also has "10 respuestas…" in rubric title/cells.
       await expect(warn).toContainText(/10/);
+      await expect(warn).toContainText(/pausa|pause|pauses/i);
       await expect(warn).toContainText(/esquina inferior derecha|bottom-right|angle inferior dret/i);
     } else {
       await expect(fallback).toBeVisible({ timeout: 10000 });

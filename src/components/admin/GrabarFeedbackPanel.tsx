@@ -28,6 +28,7 @@ export function GrabarFeedbackPanel({ busy, onUploadFile }: Props) {
     detectGrabarSupport() === "supported" ? "idle" : "fallback",
   );
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [recordingPaused, setRecordingPaused] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [localError, setLocalError] = useState("");
@@ -65,10 +66,13 @@ export function GrabarFeedbackPanel({ busy, onUploadFile }: Props) {
   const beginRecording = async () => {
     setLocalError("");
     setElapsedMs(0);
+    setRecordingPaused(false);
     const session = await startGrabarSession({
       onTick: setElapsedMs,
+      onPausedChange: setRecordingPaused,
       onAutoStop: ({ blob, mime }) => {
         sessionRef.current = null;
+        setRecordingPaused(false);
         const file = blobToFile(blob, mime);
         const problem = assertUploadableVideo(file);
         if (problem === "too_large") {
@@ -204,15 +208,43 @@ export function GrabarFeedbackPanel({ busy, onUploadFile }: Props) {
       {phase === "recording" ? (
         <div className="space-y-3 rounded-md border p-4" data-testid="grabar-recording">
           <p className="text-sm font-medium">
-            {t("grabarRecording")}{" "}
-            <span className="tabular-nums">
+            {recordingPaused ? t("grabarPaused") : t("grabarRecording")}{" "}
+            <span className="tabular-nums" data-testid="grabar-clock">
               {formatGrabarClock(elapsedMs)} / {formatGrabarClock(GRABAR_MAX_MS)}
             </span>
           </p>
-          <p className="text-sm text-muted-foreground">{t("grabarRecordingHint")}</p>
-          <Button type="button" variant="destructive" onClick={() => sessionRef.current?.stop()}>
-            {t("grabarDetener")}
-          </Button>
+          <p className="text-sm text-muted-foreground">
+            {recordingPaused ? t("grabarPausedHint") : t("grabarRecordingHint")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {recordingPaused ? (
+              <Button
+                type="button"
+                variant="secondary"
+                data-testid="grabar-resume"
+                onClick={() => sessionRef.current?.resume()}
+              >
+                {t("grabarReanudar")}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="secondary"
+                data-testid="grabar-pause"
+                onClick={() => sessionRef.current?.pause()}
+              >
+                {t("grabarPausar")}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="destructive"
+              data-testid="grabar-stop"
+              onClick={() => sessionRef.current?.stop()}
+            >
+              {t("grabarDetener")}
+            </Button>
+          </div>
         </div>
       ) : null}
 

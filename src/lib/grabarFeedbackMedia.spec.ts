@@ -1,6 +1,7 @@
 import {
   assertUploadableVideo,
   blobToFile,
+  computeGrabarElapsedMs,
   detectGrabarSupport,
   formatGrabarClock,
   GRABAR_BUBBLE_RING_FROM,
@@ -16,6 +17,18 @@ describe("grabarFeedbackMedia", () => {
     expect(formatGrabarClock(0)).toBe("00:00");
     expect(formatGrabarClock(42_000)).toBe("00:42");
     expect(formatGrabarClock(600_000)).toBe("10:00");
+  });
+
+  it("freezes the 10-min budget while paused (recording time, not wall clock)", () => {
+    const t0 = 1_000_000;
+    // Recorded 30s, then paused — wall clock advancing must not increase elapsed.
+    expect(
+      computeGrabarElapsedMs({ accumulatedMs: 30_000, segmentStartedAt: null, now: t0 + 120_000 }),
+    ).toBe(30_000);
+    // Resume: open a new segment; only the open segment adds time.
+    expect(
+      computeGrabarElapsedMs({ accumulatedMs: 30_000, segmentStartedAt: t0, now: t0 + 5_000 }),
+    ).toBe(35_000);
   });
 
   it("marks Safari and iPhone as unsupported", () => {
