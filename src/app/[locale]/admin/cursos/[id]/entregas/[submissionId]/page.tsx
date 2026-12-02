@@ -235,6 +235,28 @@ export default function EntregaDetailPage() {
     }
   };
 
+  const handleVideoDelete = async () => {
+    if (uploadingVideo || !detail?.feedback_video) return;
+    setUploadingVideo(true);
+    setError("");
+    setSuccessMsg("");
+    try {
+      const result = await apiClient.delete(
+        apiUrl(`/api/courses/${courseId}/submissions/${submissionId}/feedback-video`),
+      );
+      if (!result.success) {
+        setError(result.error || t("errorBorrarVideo"));
+        return;
+      }
+      setSuccessMsg(t("videoBorrado"));
+      await fetchDetail({ soft: true });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("errorBorrarVideo"));
+    } finally {
+      setUploadingVideo(false);
+    }
+  };
+
   if (authLoading) {
     return (
       <div className="space-y-4">
@@ -329,13 +351,30 @@ export default function EntregaDetailPage() {
             <h3 className="text-lg font-medium">{t("videoFeedback")}</h3>
             <p className="text-sm text-muted-foreground">{t("videoFeedbackHint")}</p>
             {detail.feedback_video ? (
-              <video className="max-h-64 w-full rounded-md border" controls data-testid="feedback-video-player">
-                <source
-                  src={apiUrl(detail.feedback_video.url)}
-                  type={detail.feedback_video.mime || undefined}
-                />
-                <track kind="captions" />
-              </video>
+              <div className="space-y-2">
+                {/* key remounts <video> when URL changes after replace-on-attach */}
+                <video
+                  key={detail.feedback_video.url}
+                  className="max-h-64 w-full rounded-md border"
+                  controls
+                  data-testid="feedback-video-player"
+                >
+                  <source
+                    src={apiUrl(detail.feedback_video.url)}
+                    type={detail.feedback_video.mime || undefined}
+                  />
+                  <track kind="captions" />
+                </video>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={uploadingVideo}
+                  data-testid="feedback-video-delete"
+                  onClick={() => void handleVideoDelete()}
+                >
+                  {t("borrarVideo")}
+                </Button>
+              </div>
             ) : null}
             <GrabarFeedbackPanel busy={uploadingVideo} onUploadFile={async (file) => handleVideoUpload(file)} />
           </section>

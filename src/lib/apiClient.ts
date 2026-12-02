@@ -54,9 +54,16 @@ async function request<T>(url: string, options?: RequestInit): Promise<Result<T>
     const body = await res.json().catch(() => ({}));
     return { success: false, error: body.message || body.error || `Request failed with status ${res.status}` };
   }
+  // 204 / empty bodies (e.g. DELETE feedback video) are success with no JSON.
+  if (res.status === 204) {
+    return { success: true, data: undefined as T };
+  }
+  const text = await res.text();
+  if (!text) {
+    return { success: true, data: undefined as T };
+  }
   try {
-    const data = await res.json();
-    return { success: true, data };
+    return { success: true, data: JSON.parse(text) as T };
   } catch {
     return { success: false, error: 'Failed to parse response' };
   }

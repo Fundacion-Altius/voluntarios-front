@@ -95,6 +95,12 @@ test.describe("al-alza-ta-lms-demo primary course", () => {
       await expect(fallback).toBeVisible({ timeout: 10000 });
       await expect(fallback.getByRole("button", { name: /subir vídeo|upload video|pujar vídeo/i })).toBeVisible();
     }
+
+    // If a feedback video is already attached (prior QA), delete control must be present for replace flow.
+    const player = page.getByTestId("feedback-video-player");
+    if (await player.isVisible().catch(() => false)) {
+      await expect(page.getByTestId("feedback-video-delete")).toBeVisible();
+    }
   });
 });
 
