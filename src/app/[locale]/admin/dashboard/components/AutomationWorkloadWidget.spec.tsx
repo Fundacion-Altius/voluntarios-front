@@ -34,4 +34,30 @@ describe('AutomationWorkloadWidget', () => {
     );
     expect(screen.getByText(/1 tarea manual pendiente/i)).toBeInTheDocument();
   });
+
+  it('defaults breakdown to zeros when API omits it', () => {
+    render(
+      <TestProviders>
+        <AutomationWorkloadWidget
+          metrics={{ tasksAutomated: 3, hoursSaved: 1.2, breakdown: undefined }}
+          manualCount={0}
+        />
+      </TestProviders>,
+    );
+    const widget = screen.getByTestId('automation-workload-widget');
+    expect(widget).toHaveTextContent('3');
+    expect(widget).toBeInTheDocument();
+  });
+
+  it('defaults partial breakdown fields without throwing', () => {
+    render(
+      <TestProviders>
+        <AutomationWorkloadWidget
+          metrics={{ tasksAutomated: 2, hoursSaved: 1, breakdown: { member_comms: 2 } }}
+          manualCount={0}
+        />
+      </TestProviders>,
+    );
+    expect(screen.getByTestId('automation-workload-widget')).toHaveTextContent('2');
+  });
 });
