@@ -56,6 +56,7 @@ interface RankingEntry {
   user_id: string;
   student_display_name: string;
   student_email: string;
+  student_avatar_url?: string | null;
   weighted_average: number;
   feedback_track: FeedbackTrack;
 }
@@ -167,7 +168,11 @@ function StudentRankingBoard({
                 <TableCell>#{entry.rank}</TableCell>
                 <TableCell>
                   <div className="flex items-center gap-3">
-                    <StudentAvatar name={entry.student_display_name} email={entry.student_email} />
+                    <StudentAvatar
+                      name={entry.student_display_name}
+                      email={entry.student_email}
+                      src={entry.student_avatar_url}
+                    />
                     <span>{entry.student_display_name}</span>
                   </div>
                 </TableCell>

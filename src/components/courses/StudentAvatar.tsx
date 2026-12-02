@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+
 function initialsFromName(name: string): string {
   const parts = name
     .trim()
@@ -19,25 +21,41 @@ function hueFromSeed(seed: string): number {
 export function StudentAvatar({
   name,
   email,
+  src,
   className = '',
 }: {
   name: string;
   email?: string | null;
+  /** Face photo URL; initials used when missing or load fails. */
+  src?: string | null;
   className?: string;
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
   const seed = email?.trim() || name;
   const hue = hueFromSeed(seed);
   const initials = initialsFromName(name || email || '?');
+  const showImage = Boolean(src) && !imgFailed;
 
   return (
     <span
       data-testid="student-avatar"
       aria-hidden="true"
       title={name}
-      className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white ${className}`}
-      style={{ backgroundColor: `hsl(${hue} 48% 42%)` }}
+      className={`inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-semibold text-white ${className}`}
+      style={showImage ? undefined : { backgroundColor: `hsl(${hue} 48% 42%)` }}
     >
-      {initials}
+      {showImage ? (
+        // eslint-disable-next-line @next/next/no-img-element -- seeded public avatar; avoid next/image config for demo paths
+        <img
+          data-testid="student-avatar-img"
+          src={src!}
+          alt=""
+          className="size-full object-cover"
+          onError={() => setImgFailed(true)}
+        />
+      ) : (
+        <span data-testid="student-avatar-initials">{initials}</span>
+      )}
     </span>
   );
 }

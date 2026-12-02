@@ -16,6 +16,7 @@ export interface SubmissionListItem {
   user_id: string;
   student_display_name: string;
   student_email: string;
+  student_avatar_url?: string | null;
   status: string;
   evaluation_status?: "pending_evaluation" | "evaluated";
   submitted_at: string;
@@ -63,7 +64,11 @@ export function createEntregaColumns(
       enableSorting: true,
       cell: ({ row }) => (
         <div className="flex items-center gap-3">
-          <StudentAvatar name={row.original.student_display_name} email={row.original.student_email} />
+          <StudentAvatar
+            name={row.original.student_display_name}
+            email={row.original.student_email}
+            src={row.original.student_avatar_url}
+          />
           <div className="min-w-0">
             <div className="font-medium">{row.original.student_display_name}</div>
             <div className="text-xs text-muted-foreground">{row.original.student_email}</div>
