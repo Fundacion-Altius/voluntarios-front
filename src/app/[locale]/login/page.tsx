@@ -12,7 +12,12 @@ export default function LoginPage() {
   const initialOrgName = orgNameForTenantSlug(slug);
   return (
     <Suspense>
-      <LoginForm hasGoogle={false} hasAzure={oauth.azure} initialOrgName={initialOrgName} />
+      <LoginForm
+        hasGoogle={false}
+        hasAzure={oauth.azure}
+        initialOrgName={initialOrgName}
+        initialTenantSlug={slug}
+      />
     </Suspense>
   );
 }
