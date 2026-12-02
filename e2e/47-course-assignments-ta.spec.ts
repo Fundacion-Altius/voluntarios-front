@@ -82,8 +82,10 @@ test.describe("al-alza-ta-lms-demo primary course", () => {
     if (await grabar.isVisible().catch(() => false)) {
       await expect(uploadBtn).toBeVisible();
       await grabar.click();
-      await expect(page.getByTestId("grabar-warn")).toBeVisible({ timeout: 10000 });
-      await expect(page.getByText(/10/)).toBeVisible();
+      const warn = page.getByTestId("grabar-warn");
+      await expect(warn).toBeVisible({ timeout: 10000 });
+      // Scope to warn — page also has "10 respuestas…" in rubric title/cells.
+      await expect(warn).toContainText(/10/);
     } else {
       await expect(fallback).toBeVisible({ timeout: 10000 });
       await expect(fallback.getByRole("button", { name: /subir vídeo|upload video|pujar vídeo/i })).toBeVisible();
