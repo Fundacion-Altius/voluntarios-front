@@ -149,7 +149,11 @@ function AssignmentCard({
             {detail?.feedback_video?.url && (
               <div className="space-y-2 border-t pt-3">
                 <h3 className="text-sm font-medium">{t("videoFeedback")}</h3>
-                <video controls className="w-full max-w-lg rounded-md" src={detail.feedback_video.url}>
+                <video controls className="w-full max-w-lg rounded-md" data-testid="feedback-video-player">
+                  <source
+                    src={apiUrl(detail.feedback_video.url)}
+                    type={detail.feedback_video.mime || undefined}
+                  />
                   <track kind="captions" />
                 </video>
               </div>

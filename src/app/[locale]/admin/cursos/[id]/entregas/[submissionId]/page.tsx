@@ -329,11 +329,11 @@ export default function EntregaDetailPage() {
             <h3 className="text-lg font-medium">{t("videoFeedback")}</h3>
             <p className="text-sm text-muted-foreground">{t("videoFeedbackHint")}</p>
             {detail.feedback_video ? (
-              <video
-                className="max-h-64 w-full rounded-md border"
-                controls
-                src={apiUrl(detail.feedback_video.url)}
-              >
+              <video className="max-h-64 w-full rounded-md border" controls data-testid="feedback-video-player">
+                <source
+                  src={apiUrl(detail.feedback_video.url)}
+                  type={detail.feedback_video.mime || undefined}
+                />
                 <track kind="captions" />
               </video>
             ) : null}
