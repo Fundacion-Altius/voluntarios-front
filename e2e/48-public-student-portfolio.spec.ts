@@ -59,7 +59,9 @@ test.describe("al-alza public student portfolio", () => {
     await expect(page.getByTestId("portfolio-contact")).toBeVisible();
     await expect(page.getByTestId("contact-form")).toBeVisible();
     await expect(page.getByTestId("cta-encargos")).toBeVisible();
-    await expect(page.getByText(/\+34|WhatsApp/i)).toHaveCount(0);
+    // No bare student phone / WhatsApp deep links (hint copy may mention WhatsApp as absent).
+    await expect(page.getByText(/\+34\s*\d/)).toHaveCount(0);
+    await expect(page.locator('a[href*="wa.me"], a[href*="whatsapp"]').first()).toHaveCount(0);
 
     // FOV: public surface must not render LMS scoring UI (disclaimer copy is OK).
     await expect(page.getByText(/media ponderada/i)).toHaveCount(0);
