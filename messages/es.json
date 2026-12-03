@@ -2954,6 +2954,9 @@
     "contactMessage": "Mensaje / brief",
     "contactSending": "Enviando…",
     "contactSuccess": "Mensaje enviado. La alumna lo recibe por email y en Klaruk.",
-    "contactError": "No se pudo enviar el mensaje. Inténtalo de nuevo."
+    "contactError": "No se pudo enviar el mensaje. Inténtalo de nuevo.",
+    "langLabel": "Idioma",
+    "themeDark": "Activar tema oscuro",
+    "themeLight": "Activar tema claro"
   }
 }

@@ -2954,6 +2954,9 @@
     "contactMessage": "Missatge / brief",
     "contactSending": "S'està enviant…",
     "contactSuccess": "Missatge enviat. L'alumna el rep per email i a Klaruk.",
-    "contactError": "No s'ha pogut enviar el missatge. Torna-ho a provar."
+    "contactError": "No s'ha pogut enviar el missatge. Torna-ho a provar.",
+    "langLabel": "Idioma",
+    "themeDark": "Activa el tema fosc",
+    "themeLight": "Activa el tema clar"
   }
 }

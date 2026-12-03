@@ -56,6 +56,9 @@ test.describe("al-alza public student portfolio", () => {
     await page.goto(`${SHIFT_ORIGIN}/es/portfolio/lucia-garcia`, { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("public-portfolio")).toBeVisible({ timeout: 20000 });
     await expect(page.getByRole("heading", { name: /Lucía García/i })).toBeVisible();
+    await expect(page.getByTestId("portfolio-chrome")).toBeVisible();
+    await expect(page.getByTestId("portfolio-lang")).toBeVisible();
+    await expect(page.getByTestId("portfolio-theme-toggle")).toBeVisible();
     await expect(page.getByTestId("portfolio-contact")).toBeVisible();
     await expect(page.getByTestId("contact-form")).toBeVisible();
     await expect(page.getByTestId("cta-encargos")).toBeVisible();
@@ -73,6 +76,8 @@ test.describe("al-alza public student portfolio", () => {
     await expect(tile).toBeVisible({ timeout: 15000 });
     await tile.click();
     await expect(page.getByTestId("public-pieza-detail")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("portfolio-chrome")).toBeVisible();
+    await expect(page.getByTestId("portfolio-theme-toggle")).toBeVisible();
     await expect(page.getByText(/media ponderada/i)).toHaveCount(0);
     await expect(page.getByTestId("feedback-video-player")).toHaveCount(0);
     await expect(page.getByText(/informe automático/i)).toHaveCount(0);
