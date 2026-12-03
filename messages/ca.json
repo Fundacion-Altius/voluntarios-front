@@ -2950,6 +2950,8 @@
     "fov": "Sense puntuacions, rànquing ni feedback del TA a la vista pública.",
     "fovDetail": "Detall públic: només contingut del cas. Sense rúbrica ni panell TA.",
     "volverGrid": "Torna al portfolio",
-    "ctaEncargoParecido": "Encarregar alguna cosa semblant"
+    "ctaEncargoParecido": "Encarregar alguna cosa semblant",
+    "gallery": "Galeria",
+    "ctaDetailHint": "Cal una fitxa, ressenyes o presència digital llesta per publicar? Parlem-ne."
   }
 }

@@ -7,6 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { apiClient, apiUrl } from "@/lib/apiClient";
 
+interface CaseSection {
+  id: string;
+  title: string;
+  body: string;
+  image_url?: string | null;
+}
+
 interface PublicPieza {
   slug: string;
   display_name: string;
@@ -14,6 +21,41 @@ interface PublicPieza {
   title: string;
   summary: string;
   content: string;
+  cover_url: string | null;
+  gallery_urls: string[];
+  sections: CaseSection[];
+}
+
+function renderBody(body: string) {
+  return body.split(/\n\n+/).map((para) => {
+    const trimmed = para.trim();
+    if (!trimmed) return null;
+    if (/^\d+\.\s/m.test(trimmed)) {
+      const items = trimmed.split("\n").filter(Boolean);
+      return (
+        <ol key={trimmed.slice(0, 24)} className="list-decimal space-y-2 pl-5 text-base leading-relaxed text-foreground/90">
+          {items.map((item) => (
+            <li key={item}>{item.replace(/^\d+\.\s*/, "")}</li>
+          ))}
+        </ol>
+      );
+    }
+    if (trimmed.startsWith("- ")) {
+      const items = trimmed.split("\n").filter(Boolean);
+      return (
+        <ul key={trimmed.slice(0, 24)} className="list-disc space-y-2 pl-5 text-base leading-relaxed text-foreground/90">
+          {items.map((item) => (
+            <li key={item}>{item.replace(/^-\s*/, "")}</li>
+          ))}
+        </ul>
+      );
+    }
+    return (
+      <p key={trimmed.slice(0, 24)} className="text-base leading-relaxed text-foreground/90 md:text-lg">
+        {trimmed.replace(/\*\*(.+?)\*\*/g, "$1")}
+      </p>
+    );
+  });
 }
 
 export default function PublicPiezaPage() {
@@ -64,31 +106,86 @@ export default function PublicPiezaPage() {
     );
   }
 
+  const cover = data.cover_url || data.gallery_urls?.[0] || null;
+  const sections = data.sections?.length
+    ? data.sections
+    : [{ id: "body", title: t("caseStudy"), body: data.content, image_url: cover }];
+
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-emerald-50/40" data-testid="public-pieza-detail">
-      <div className="mx-auto grid max-w-5xl gap-6 px-4 py-10 lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="flex aspect-video flex-col justify-end rounded-xl bg-gradient-to-br from-emerald-900 to-slate-800 p-6 text-emerald-50">
-          <p className="text-xs uppercase tracking-widest opacity-80">{t("caseStudy")}</p>
-          <h1 className="mt-2 text-2xl font-semibold">{data.title}</h1>
-        </div>
-        <div className="space-y-4 rounded-xl border bg-white/90 p-6 shadow-sm">
-          <p className="text-sm text-muted-foreground">
-            /portfolio/{data.slug}/{data.pieza_slug}
+    <main className="min-h-screen bg-[#f6f1ea] text-stone-900" data-testid="public-pieza-detail">
+      <header className="relative isolate min-h-[58vh] overflow-hidden bg-stone-900 text-stone-50">
+        {cover ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={cover} alt="" className="absolute inset-0 size-full object-cover" />
+        ) : null}
+        <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/55 to-stone-900/20" />
+        <div className="relative mx-auto flex min-h-[58vh] max-w-5xl flex-col justify-end gap-4 px-4 pb-12 pt-24">
+          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-amber-200/90">{t("caseStudy")}</p>
+          <h1 className="max-w-3xl font-serif text-4xl leading-tight tracking-tight md:text-5xl">{data.title}</h1>
+          <p className="max-w-2xl text-lg text-stone-200/95 md:text-xl">{data.summary}</p>
+          <p className="text-sm text-stone-300">
+            {data.display_name} · /portfolio/{data.slug}/{data.pieza_slug}
           </p>
-          <p className="text-lg">{data.summary}</p>
-          <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md border bg-muted/20 p-3 text-sm">
-            {data.content}
-          </pre>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild>
-              <Link href={`/portfolio/${data.slug}`}>{t("ctaEncargoParecido")}</Link>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-5xl space-y-16 px-4 py-14">
+        {sections.map((section, index) => (
+          <section
+            key={section.id}
+            className={`grid items-center gap-8 md:grid-cols-2 ${index % 2 === 1 ? "md:[&>*:first-child]:order-2" : ""}`}
+            data-testid={`case-section-${section.id}`}
+          >
+            <div className="space-y-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-800/80">
+                {String(index + 1).padStart(2, "0")}
+              </p>
+              <h2 className="font-serif text-3xl tracking-tight text-stone-900">{section.title}</h2>
+              <div className="space-y-4">{renderBody(section.body)}</div>
+            </div>
+            <div className="overflow-hidden rounded-2xl bg-stone-200 shadow-[0_24px_60px_-28px_rgba(28,25,23,0.55)]">
+              {section.image_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={section.image_url} alt="" className="aspect-[4/3] w-full object-cover" />
+              ) : (
+                <div className="aspect-[4/3] bg-gradient-to-br from-stone-800 via-amber-900 to-stone-700" />
+              )}
+            </div>
+          </section>
+        ))}
+
+        {data.gallery_urls?.length ? (
+          <section className="space-y-5" data-testid="case-gallery">
+            <h2 className="font-serif text-3xl tracking-tight">{t("gallery")}</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {data.gallery_urls.map((url) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={url}
+                  src={url}
+                  alt=""
+                  className="aspect-video w-full rounded-xl object-cover shadow-sm"
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        <section className="rounded-3xl bg-stone-900 px-6 py-10 text-stone-50 shadow-xl md:px-10">
+          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-200/90">{data.display_name}</p>
+          <h2 className="mt-3 max-w-2xl font-serif text-3xl tracking-tight md:text-4xl">{t("ctaEncargoParecido")}</h2>
+          <p className="mt-3 max-w-xl text-stone-300">{t("ctaDetailHint")}</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Button asChild className="bg-amber-500 text-stone-950 hover:bg-amber-400">
+              <Link href={`/portfolio/${data.slug}`} data-testid="pieza-cta-encargos">
+                {t("ctaEncargos")}
+              </Link>
             </Button>
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="border-stone-500 bg-transparent text-stone-50 hover:bg-stone-800">
               <Link href={`/portfolio/${data.slug}`}>{t("volverGrid")}</Link>
             </Button>
           </div>
-          <p className="border-l-4 border-red-400 bg-red-50 px-3 py-2 text-sm text-red-800">{t("fovDetail")}</p>
-        </div>
+        </section>
       </div>
     </main>
   );

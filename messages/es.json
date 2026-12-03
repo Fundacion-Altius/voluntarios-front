@@ -2950,6 +2950,8 @@
     "fov": "Sin puntuaciones, ranking ni feedback del TA en la vista pública.",
     "fovDetail": "Detalle público: solo contenido de caso. Sin rúbrica ni panel TA.",
     "volverGrid": "Volver al portfolio",
-    "ctaEncargoParecido": "Encargar algo parecido"
+    "ctaEncargoParecido": "Encargar algo parecido",
+    "gallery": "Galería",
+    "ctaDetailHint": "¿Un negocio local necesita ficha, reseñas o presencia digital lista para publicar? Hablemos."
   }
 }

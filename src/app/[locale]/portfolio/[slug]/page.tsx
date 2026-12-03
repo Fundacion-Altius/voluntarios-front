@@ -13,7 +13,7 @@ interface PublicPortfolio {
   bio: string;
   contact_email: string;
   whatsapp: string | null;
-  piezas: Array<{ title: string; pieza_slug: string; summary: string }>;
+  piezas: Array<{ title: string; pieza_slug: string; summary: string; cover_url: string | null }>;
 }
 
 export default function PublicPortfolioPage() {
@@ -82,53 +82,74 @@ export default function PublicPortfolioPage() {
     );
   }
 
+  const heroCover = data.piezas.find((p) => p.cover_url)?.cover_url || null;
+
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-emerald-50/40" data-testid="public-portfolio">
-      <div className="mx-auto max-w-4xl space-y-8 px-4 py-10">
-        <header className="space-y-3 rounded-xl border bg-white/80 p-6 shadow-sm">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">{t("anonimo")}</p>
-          <h1 className="text-3xl font-semibold tracking-tight">{data.display_name}</h1>
-          {data.bio ? <p className="max-w-2xl text-lg text-foreground/90">{data.bio}</p> : null}
-          <div className="flex flex-wrap gap-4 text-sm">
+    <main className="min-h-screen bg-[#f6f1ea] text-stone-900" data-testid="public-portfolio">
+      <header className="relative isolate overflow-hidden border-b border-stone-900/10">
+        {heroCover ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={heroCover} alt="" className="absolute inset-0 size-full object-cover opacity-35" />
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-stone-900 via-amber-950 to-stone-800 opacity-90" />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-r from-[#f6f1ea] via-[#f6f1ea]/92 to-[#f6f1ea]/55" />
+        <div className="relative mx-auto max-w-5xl space-y-5 px-4 py-16 md:py-20">
+          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-amber-900/80">{t("anonimo")}</p>
+          <h1 className="font-serif text-5xl tracking-tight md:text-6xl">{data.display_name}</h1>
+          {data.bio ? <p className="max-w-2xl text-lg text-stone-700 md:text-xl">{data.bio}</p> : null}
+          <div className="flex flex-wrap gap-4 text-sm text-stone-600">
             {data.contact_email ? <span>{data.contact_email}</span> : null}
             {data.whatsapp ? <span>{data.whatsapp}</span> : null}
           </div>
-          <div className="flex flex-wrap gap-2 pt-2">
-            <Button type="button" data-testid="cta-encargos" onClick={ctaEncargo}>
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <Button type="button" className="bg-stone-900 text-stone-50 hover:bg-stone-800" data-testid="cta-encargos" onClick={ctaEncargo}>
               {t("ctaEncargos")}
             </Button>
-            <Button type="button" variant="outline" onClick={() => void copyContact()}>
+            <Button type="button" variant="outline" className="border-stone-400 bg-white/70" onClick={() => void copyContact()}>
               {t("copiarContacto")}
             </Button>
-            {ctaMsg ? <span className="text-sm text-emerald-700">{ctaMsg}</span> : null}
+            {ctaMsg ? <span className="text-sm text-emerald-800">{ctaMsg}</span> : null}
           </div>
-        </header>
+        </div>
+      </header>
 
-        <section className="space-y-3">
-          <h2 className="text-xl font-medium">{t("caseStudies")}</h2>
-          {data.piezas.length === 0 ? (
-            <p className="rounded-md border border-dashed p-8 text-center text-muted-foreground" data-testid="portfolio-empty">
-              {t("vacio")}
-            </p>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {data.piezas.map((pieza) => (
-                <Link
-                  key={pieza.pieza_slug}
-                  href={`/portfolio/${data.slug}/${pieza.pieza_slug}`}
-                  className="block rounded-lg border bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-                  data-testid={`portfolio-tile-${pieza.pieza_slug}`}
-                >
-                  <div className="mb-3 aspect-video rounded-md bg-gradient-to-br from-emerald-900 to-slate-800" />
-                  <h3 className="font-medium">{pieza.title}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">{pieza.summary}</p>
-                </Link>
-              ))}
-            </div>
-          )}
-          <p className="border-l-4 border-red-400 bg-red-50 px-3 py-2 text-sm text-red-800">{t("fov")}</p>
-        </section>
-      </div>
+      <section className="mx-auto max-w-5xl space-y-6 px-4 py-12">
+        <h2 className="font-serif text-3xl tracking-tight">{t("caseStudies")}</h2>
+        {data.piezas.length === 0 ? (
+          <p className="rounded-md border border-dashed border-stone-400 p-8 text-center text-stone-600" data-testid="portfolio-empty">
+            {t("vacio")}
+          </p>
+        ) : (
+          <div className="grid gap-6 sm:grid-cols-2">
+            {data.piezas.map((pieza) => (
+              <Link
+                key={pieza.pieza_slug}
+                href={`/portfolio/${data.slug}/${pieza.pieza_slug}`}
+                className="group overflow-hidden rounded-2xl bg-white shadow-[0_18px_50px_-28px_rgba(28,25,23,0.45)] transition hover:-translate-y-1"
+                data-testid={`portfolio-tile-${pieza.pieza_slug}`}
+              >
+                <div className="aspect-[16/10] overflow-hidden bg-stone-200">
+                  {pieza.cover_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={pieza.cover_url}
+                      alt=""
+                      className="size-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                    />
+                  ) : (
+                    <div className="size-full bg-gradient-to-br from-stone-800 via-amber-900 to-stone-700" />
+                  )}
+                </div>
+                <div className="space-y-2 p-5">
+                  <h3 className="font-serif text-2xl tracking-tight">{pieza.title}</h3>
+                  <p className="line-clamp-3 text-sm leading-relaxed text-stone-600">{pieza.summary}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
     </main>
   );
 }

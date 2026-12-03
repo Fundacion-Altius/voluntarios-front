@@ -2950,6 +2950,8 @@
     "fov": "No scores, ranking, or TA feedback on the public view.",
     "fovDetail": "Public detail: case content only. No rubric or TA panel.",
     "volverGrid": "Back to portfolio",
-    "ctaEncargoParecido": "Request something similar"
+    "ctaEncargoParecido": "Request something similar",
+    "gallery": "Gallery",
+    "ctaDetailHint": "Need a Google profile, reviews, or publish-ready local presence? Let’s talk."
   }
 }
