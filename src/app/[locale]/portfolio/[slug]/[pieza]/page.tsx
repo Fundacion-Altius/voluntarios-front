@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { PublicPortfolioContactForm } from "@/components/portfolio/PublicPortfolioContactForm";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { apiClient, apiUrl } from "@/lib/apiClient";
@@ -171,21 +172,15 @@ export default function PublicPiezaPage() {
           </section>
         ) : null}
 
-        <section className="rounded-3xl bg-stone-900 px-6 py-10 text-stone-50 shadow-xl md:px-10">
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-200/90">{data.display_name}</p>
-          <h2 className="mt-3 max-w-2xl font-serif text-3xl tracking-tight md:text-4xl">{t("ctaEncargoParecido")}</h2>
-          <p className="mt-3 max-w-xl text-stone-300">{t("ctaDetailHint")}</p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Button asChild className="bg-amber-500 text-stone-950 hover:bg-amber-400">
-              <Link href={`/portfolio/${data.slug}`} data-testid="pieza-cta-encargos">
-                {t("ctaEncargos")}
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="border-stone-500 bg-transparent text-stone-50 hover:bg-stone-800">
-              <Link href={`/portfolio/${data.slug}`}>{t("volverGrid")}</Link>
-            </Button>
-          </div>
-        </section>
+        <PublicPortfolioContactForm slug={data.slug} displayName={data.display_name} variant="dark" />
+
+        <div className="flex justify-start">
+          <Button asChild variant="outline" className="border-stone-400 bg-white/70">
+            <Link href={`/portfolio/${data.slug}`} data-testid="pieza-volver-grid">
+              {t("volverGrid")}
+            </Link>
+          </Button>
+        </div>
       </div>
     </main>
   );

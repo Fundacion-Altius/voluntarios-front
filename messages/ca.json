@@ -2938,12 +2938,7 @@
     "notFound": "Portfolio no trobat.",
     "piezaNotFound": "Peça no disponible.",
     "anonimo": "Portfolio públic",
-    "ctaEncargos": "Encarregar una feina semblant",
-    "copiarContacto": "Copia el contacte",
-    "contactoCopiado": "Contacte copiat",
-    "ctaWhatsapp": "S'està obrint WhatsApp…",
-    "ctaMailto": "S'està obrint el correu…",
-    "ctaMailSubject": "Encàrrec des del teu portfolio",
+    "ctaEncargos": "Enviar encàrrec",
     "caseStudies": "Casos",
     "caseStudy": "Cas",
     "vacio": "Encara no hi ha peces públiques.",
@@ -2952,6 +2947,13 @@
     "volverGrid": "Torna al portfolio",
     "ctaEncargoParecido": "Encarregar alguna cosa semblant",
     "gallery": "Galeria",
-    "ctaDetailHint": "Cal una fitxa, ressenyes o presència digital llesta per publicar? Parlem-ne."
+    "ctaDetailHint": "Cal una fitxa, ressenyes o presència digital llesta per publicar? Parlem-ne.",
+    "contactFormHint": "Explica'ns l'encàrrec. Avisem l'alumna al correu de registre de Klaruk i a la campana — sense telèfon ni WhatsApp públics.",
+    "contactName": "El teu nom",
+    "contactEmail": "El teu email",
+    "contactMessage": "Missatge / brief",
+    "contactSending": "S'està enviant…",
+    "contactSuccess": "Missatge enviat. L'alumna el rep per email i a Klaruk.",
+    "contactError": "No s'ha pogut enviar el missatge. Torna-ho a provar."
   }
 }

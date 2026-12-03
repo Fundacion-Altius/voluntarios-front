@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { PublicPortfolioContactForm } from "@/components/portfolio/PublicPortfolioContactForm";
 import { Link } from "@/i18n/navigation";
 import { apiClient, apiUrl } from "@/lib/apiClient";
 
@@ -11,8 +11,6 @@ interface PublicPortfolio {
   slug: string;
   display_name: string;
   bio: string;
-  contact_email: string;
-  whatsapp: string | null;
   piezas: Array<{ title: string; pieza_slug: string; summary: string; cover_url: string | null }>;
 }
 
@@ -22,7 +20,6 @@ export default function PublicPortfolioPage() {
   const slug = String(params.slug || "");
   const [data, setData] = useState<PublicPortfolio | null>(null);
   const [error, setError] = useState("");
-  const [ctaMsg, setCtaMsg] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -40,29 +37,6 @@ export default function PublicPortfolioPage() {
       cancelled = true;
     };
   }, [slug, t]);
-
-  function ctaEncargo() {
-    if (!data) return;
-    if (data.whatsapp) {
-      window.open(`https://wa.me/${data.whatsapp.replace(/\D/g, "")}`, "_blank", "noopener,noreferrer");
-      setCtaMsg(t("ctaWhatsapp"));
-      return;
-    }
-    if (data.contact_email) {
-      window.location.href = `mailto:${data.contact_email}?subject=${encodeURIComponent(t("ctaMailSubject"))}`;
-      setCtaMsg(t("ctaMailto"));
-    }
-  }
-
-  async function copyContact() {
-    if (!data?.contact_email) return;
-    try {
-      await navigator.clipboard.writeText(data.contact_email);
-      setCtaMsg(t("contactoCopiado"));
-    } catch {
-      setCtaMsg("");
-    }
-  }
 
   if (error) {
     return (
@@ -98,18 +72,14 @@ export default function PublicPortfolioPage() {
           <p className="text-xs font-semibold uppercase tracking-[0.28em] text-amber-900/80">{t("anonimo")}</p>
           <h1 className="font-serif text-5xl tracking-tight md:text-6xl">{data.display_name}</h1>
           {data.bio ? <p className="max-w-2xl text-lg text-stone-700 md:text-xl">{data.bio}</p> : null}
-          <div className="flex flex-wrap gap-4 text-sm text-stone-600">
-            {data.contact_email ? <span>{data.contact_email}</span> : null}
-            {data.whatsapp ? <span>{data.whatsapp}</span> : null}
-          </div>
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Button type="button" className="bg-stone-900 text-stone-50 hover:bg-stone-800" data-testid="cta-encargos" onClick={ctaEncargo}>
+          <div className="pt-2">
+            <a
+              href="#contacto"
+              className="inline-flex h-10 items-center justify-center rounded-md bg-stone-900 px-4 text-sm font-medium text-stone-50 hover:bg-stone-800"
+              data-testid="cta-encargos-jump"
+            >
               {t("ctaEncargos")}
-            </Button>
-            <Button type="button" variant="outline" className="border-stone-400 bg-white/70" onClick={() => void copyContact()}>
-              {t("copiarContacto")}
-            </Button>
-            {ctaMsg ? <span className="text-sm text-emerald-800">{ctaMsg}</span> : null}
+            </a>
           </div>
         </div>
       </header>
@@ -150,6 +120,10 @@ export default function PublicPortfolioPage() {
           </div>
         )}
       </section>
+
+      <div className="mx-auto max-w-5xl px-4 pb-16">
+        <PublicPortfolioContactForm slug={data.slug} displayName={data.display_name} />
+      </div>
     </main>
   );
 }

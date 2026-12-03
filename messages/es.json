@@ -2938,12 +2938,7 @@
     "notFound": "Portfolio no encontrado.",
     "piezaNotFound": "Pieza no disponible.",
     "anonimo": "Portfolio público",
-    "ctaEncargos": "Encargar un trabajo parecido",
-    "copiarContacto": "Copiar contacto",
-    "contactoCopiado": "Contacto copiado",
-    "ctaWhatsapp": "Abriendo WhatsApp…",
-    "ctaMailto": "Abriendo correo…",
-    "ctaMailSubject": "Encargo desde tu portfolio",
+    "ctaEncargos": "Enviar encargo",
     "caseStudies": "Casos",
     "caseStudy": "Caso",
     "vacio": "Todavía no hay piezas públicas.",
@@ -2952,6 +2947,13 @@
     "volverGrid": "Volver al portfolio",
     "ctaEncargoParecido": "Encargar algo parecido",
     "gallery": "Galería",
-    "ctaDetailHint": "¿Un negocio local necesita ficha, reseñas o presencia digital lista para publicar? Hablemos."
+    "ctaDetailHint": "¿Un negocio local necesita ficha, reseñas o presencia digital lista para publicar? Hablemos.",
+    "contactFormHint": "Cuéntanos el encargo. Avisamos a la alumna por email de Klaruk y en la campana de notificaciones — sin teléfono ni WhatsApp públicos.",
+    "contactName": "Tu nombre",
+    "contactEmail": "Tu email",
+    "contactMessage": "Mensaje / brief",
+    "contactSending": "Enviando…",
+    "contactSuccess": "Mensaje enviado. La alumna lo recibe por email y en Klaruk.",
+    "contactError": "No se pudo enviar el mensaje. Inténtalo de nuevo."
   }
 }

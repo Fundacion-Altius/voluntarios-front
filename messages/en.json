@@ -2938,12 +2938,7 @@
     "notFound": "Portfolio not found.",
     "piezaNotFound": "Piece not available.",
     "anonimo": "Public portfolio",
-    "ctaEncargos": "Request similar work",
-    "copiarContacto": "Copy contact",
-    "contactoCopiado": "Contact copied",
-    "ctaWhatsapp": "Opening WhatsApp…",
-    "ctaMailto": "Opening mail…",
-    "ctaMailSubject": "Work request from your portfolio",
+    "ctaEncargos": "Send request",
     "caseStudies": "Case studies",
     "caseStudy": "Case study",
     "vacio": "No public pieces yet.",
@@ -2952,6 +2947,13 @@
     "volverGrid": "Back to portfolio",
     "ctaEncargoParecido": "Request something similar",
     "gallery": "Gallery",
-    "ctaDetailHint": "Need a Google profile, reviews, or publish-ready local presence? Let’s talk."
+    "ctaDetailHint": "Need a Google profile, reviews, or publish-ready local presence? Let’s talk.",
+    "contactFormHint": "Tell us about the job. We notify the student on their Klaruk registration email and in-app bell — no public phone or WhatsApp.",
+    "contactName": "Your name",
+    "contactEmail": "Your email",
+    "contactMessage": "Message / brief",
+    "contactSending": "Sending…",
+    "contactSuccess": "Message sent. The student gets it by email and in Klaruk.",
+    "contactError": "Could not send the message. Please try again."
   }
 }

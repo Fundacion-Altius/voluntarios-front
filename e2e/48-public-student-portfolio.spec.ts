@@ -56,7 +56,10 @@ test.describe("al-alza public student portfolio", () => {
     await page.goto(`${SHIFT_ORIGIN}/es/portfolio/lucia-garcia`, { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("public-portfolio")).toBeVisible({ timeout: 20000 });
     await expect(page.getByRole("heading", { name: /Lucía García/i })).toBeVisible();
+    await expect(page.getByTestId("portfolio-contact")).toBeVisible();
+    await expect(page.getByTestId("contact-form")).toBeVisible();
     await expect(page.getByTestId("cta-encargos")).toBeVisible();
+    await expect(page.getByText(/\+34|WhatsApp/i)).toHaveCount(0);
 
     // FOV: public surface must not render LMS scoring UI (disclaimer copy is OK).
     await expect(page.getByText(/media ponderada/i)).toHaveCount(0);
