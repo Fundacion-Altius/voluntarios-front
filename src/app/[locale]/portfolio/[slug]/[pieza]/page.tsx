@@ -28,15 +28,18 @@ interface PublicPieza {
 }
 
 function renderBody(body: string) {
+  // Cream portfolio surface uses explicit stone ink — theme `text-foreground`
+  // flips light in .dark and disappears on bg-[#f6f1ea] (titles already use stone-900).
   return body.split(/\n\n+/).map((para) => {
     const trimmed = para.trim();
     if (!trimmed) return null;
+    const stripMd = (s: string) => s.replace(/\*\*(.+?)\*\*/g, "$1");
     if (/^\d+\.\s/m.test(trimmed)) {
       const items = trimmed.split("\n").filter(Boolean);
       return (
-        <ol key={trimmed.slice(0, 24)} className="list-decimal space-y-2 pl-5 text-base leading-relaxed text-foreground/90">
+        <ol key={trimmed.slice(0, 24)} className="list-decimal space-y-2 pl-5 text-base leading-relaxed text-stone-700">
           {items.map((item) => (
-            <li key={item}>{item.replace(/^\d+\.\s*/, "")}</li>
+            <li key={item}>{stripMd(item.replace(/^\d+\.\s*/, ""))}</li>
           ))}
         </ol>
       );
@@ -44,16 +47,16 @@ function renderBody(body: string) {
     if (trimmed.startsWith("- ")) {
       const items = trimmed.split("\n").filter(Boolean);
       return (
-        <ul key={trimmed.slice(0, 24)} className="list-disc space-y-2 pl-5 text-base leading-relaxed text-foreground/90">
+        <ul key={trimmed.slice(0, 24)} className="list-disc space-y-2 pl-5 text-base leading-relaxed text-stone-700">
           {items.map((item) => (
-            <li key={item}>{item.replace(/^-\s*/, "")}</li>
+            <li key={item}>{stripMd(item.replace(/^-\s*/, ""))}</li>
           ))}
         </ul>
       );
     }
     return (
-      <p key={trimmed.slice(0, 24)} className="text-base leading-relaxed text-foreground/90 md:text-lg">
-        {trimmed.replace(/\*\*(.+?)\*\*/g, "$1")}
+      <p key={trimmed.slice(0, 24)} className="text-base leading-relaxed text-stone-700 md:text-lg">
+        {stripMd(trimmed)}
       </p>
     );
   });
