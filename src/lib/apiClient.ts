@@ -58,12 +58,22 @@ async function request<T>(url: string, options?: RequestInit): Promise<Result<T>
   if (res.status === 204) {
     return { success: true, data: undefined as T };
   }
-  const text = await res.text();
-  if (!text) {
-    return { success: true, data: undefined as T };
+  // Prefer text() so empty bodies don't blow up JSON.parse; fall back to json()
+  // for incomplete test mocks that only stub Response.json.
+  if (typeof res.text === 'function') {
+    const text = await res.text();
+    if (!text) {
+      return { success: true, data: undefined as T };
+    }
+    try {
+      return { success: true, data: JSON.parse(text) as T };
+    } catch {
+      return { success: false, error: 'Failed to parse response' };
+    }
   }
   try {
-    return { success: true, data: JSON.parse(text) as T };
+    const data = await res.json();
+    return { success: true, data };
   } catch {
     return { success: false, error: 'Failed to parse response' };
   }

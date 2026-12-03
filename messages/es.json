@@ -1200,7 +1200,16 @@
       "grabarNeedCamera": "Necesitamos cámara y micrófono para la burbuja. Puedes subir un vídeo en su lugar.",
       "grabarComposeFailed": "No se pudo componer la grabación. Sube un vídeo o prueba en Chrome/Edge.",
       "grabarTooLarge": "El vídeo supera {mb} MiB. Regraba más corto o sube otro fichero.",
-      "grabarBadMime": "Tipo no permitido. Usa mp4, webm o mov."
+      "grabarBadMime": "Tipo no permitido. Usa mp4, webm o mov.",
+      "portfolioAdmin": "Portfolio público",
+      "portfolioAdminHint": "Fallback de admin: publica o despublica esta pieza si está lista.",
+      "portfolioPublicar": "Publicar en portfolio",
+      "portfolioDespublicar": "Despublicar del portfolio",
+      "portfolioNoReady": "No lista para portfolio (media/críticos).",
+      "portfolioPublicada": "Publicada en portfolio",
+      "portfolioPrivada": "Privada",
+      "errorPortfolioPublish": "No se pudo cambiar la publicación del portfolio.",
+      "portfolioPublishOk": "Estado de portfolio actualizado"
     },
     "leccion": {
       "editarLeccion": "Editar Lección",
@@ -2503,12 +2512,34 @@
         "video": "Vídeo y directos",
         "noticias": "Noticias",
         "logros": "Logros",
-        "ranking": "Ranking"
+        "ranking": "Ranking",
+        "portfolio": "Portfolio"
       },
       "mobile": {
         "notificaciones": "Avisos",
         "actividades": "Agenda"
       }
+    },
+    "portfolio": {
+      "titulo": "Mi portfolio",
+      "subtitulo": "Publica solo las piezas listas. El resto sigue en el LMS.",
+      "cargando": "Cargando…",
+      "loginRequerido": "Inicia sesión para gestionar tu portfolio.",
+      "errorCargar": "No se pudo cargar el portfolio.",
+      "errorPublicar": "No se pudo actualizar la publicación.",
+      "errorCopiar": "No se pudo copiar el enlace.",
+      "copiarEnlace": "Copiar enlace",
+      "copiado": "Copiado",
+      "verPublico": "Ver público",
+      "noBloquea": "Si una pieza no está lista, no bloquea el resto del programa ni otras entregas.",
+      "ready": "Lista",
+      "noReady": "No lista",
+      "publicada": "Publicada",
+      "privada": "Privada",
+      "publicar": "Publicar",
+      "despublicar": "Despublicar",
+      "soloReady": "Solo piezas listas",
+      "vacio": "Aún no hay piezas en tu portfolio."
     }
   },
   "impact": {
@@ -2901,5 +2932,24 @@
     "recomendacion": "Recomendación",
     "dejaFueraAviso": "Esta respuesta finaliza el formulario y no podrás enviarlo como completado.",
     "volverInicio": "Volver al inicio"
+  },
+  "publicPortfolio": {
+    "cargando": "Cargando portfolio…",
+    "notFound": "Portfolio no encontrado.",
+    "piezaNotFound": "Pieza no disponible.",
+    "anonimo": "Portfolio público",
+    "ctaEncargos": "Encargar un trabajo parecido",
+    "copiarContacto": "Copiar contacto",
+    "contactoCopiado": "Contacto copiado",
+    "ctaWhatsapp": "Abriendo WhatsApp…",
+    "ctaMailto": "Abriendo correo…",
+    "ctaMailSubject": "Encargo desde tu portfolio",
+    "caseStudies": "Casos",
+    "caseStudy": "Caso",
+    "vacio": "Todavía no hay piezas públicas.",
+    "fov": "Sin puntuaciones, ranking ni feedback del TA en la vista pública.",
+    "fovDetail": "Detalle público: solo contenido de caso. Sin rúbrica ni panel TA.",
+    "volverGrid": "Volver al portfolio",
+    "ctaEncargoParecido": "Encargar algo parecido"
   }
 }

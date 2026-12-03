@@ -1200,7 +1200,16 @@
       "grabarNeedCamera": "Camera and mic are required for the face bubble. You can upload a video instead.",
       "grabarComposeFailed": "Could not compose the recording. Upload a video or try Chrome/Edge.",
       "grabarTooLarge": "Video exceeds {mb} MiB. Re-record shorter or upload another file.",
-      "grabarBadMime": "Unsupported type. Use mp4, webm, or mov."
+      "grabarBadMime": "Unsupported type. Use mp4, webm, or mov.",
+      "portfolioAdmin": "Public portfolio",
+      "portfolioAdminHint": "Admin fallback: publish or unpublish this piece when it is ready.",
+      "portfolioPublicar": "Publish to portfolio",
+      "portfolioDespublicar": "Unpublish from portfolio",
+      "portfolioNoReady": "Not portfolio-ready (average/critical).",
+      "portfolioPublicada": "Published on portfolio",
+      "portfolioPrivada": "Private",
+      "errorPortfolioPublish": "Could not change portfolio publish state.",
+      "portfolioPublishOk": "Portfolio state updated"
     },
     "leccion": {
       "editarLeccion": "Edit Lesson",
@@ -2503,12 +2512,34 @@
         "video": "Video and live",
         "noticias": "News",
         "logros": "Achievements",
-        "ranking": "Ranking"
+        "ranking": "Ranking",
+        "portfolio": "Portfolio"
       },
       "mobile": {
         "notificaciones": "Alerts",
         "actividades": "Agenda"
       }
+    },
+    "portfolio": {
+      "titulo": "My portfolio",
+      "subtitulo": "Publish only ready pieces. The rest stays in the LMS.",
+      "cargando": "Loading…",
+      "loginRequerido": "Sign in to manage your portfolio.",
+      "errorCargar": "Could not load the portfolio.",
+      "errorPublicar": "Could not update publish state.",
+      "errorCopiar": "Could not copy the link.",
+      "copiarEnlace": "Copy link",
+      "copiado": "Copied",
+      "verPublico": "View public",
+      "noBloquea": "If a piece is not ready, it does not block the rest of the program or other submissions.",
+      "ready": "Ready",
+      "noReady": "Not ready",
+      "publicada": "Published",
+      "privada": "Private",
+      "publicar": "Publish",
+      "despublicar": "Unpublish",
+      "soloReady": "Ready pieces only",
+      "vacio": "No pieces in your portfolio yet."
     }
   },
   "impact": {
@@ -2901,5 +2932,24 @@
     "recomendacion": "Recommendation",
     "dejaFueraAviso": "This answer ends the form and you will not be able to submit it as completed.",
     "volverInicio": "Back to home"
+  },
+  "publicPortfolio": {
+    "cargando": "Loading portfolio…",
+    "notFound": "Portfolio not found.",
+    "piezaNotFound": "Piece not available.",
+    "anonimo": "Public portfolio",
+    "ctaEncargos": "Request similar work",
+    "copiarContacto": "Copy contact",
+    "contactoCopiado": "Contact copied",
+    "ctaWhatsapp": "Opening WhatsApp…",
+    "ctaMailto": "Opening mail…",
+    "ctaMailSubject": "Work request from your portfolio",
+    "caseStudies": "Case studies",
+    "caseStudy": "Case study",
+    "vacio": "No public pieces yet.",
+    "fov": "No scores, ranking, or TA feedback on the public view.",
+    "fovDetail": "Public detail: case content only. No rubric or TA panel.",
+    "volverGrid": "Back to portfolio",
+    "ctaEncargoParecido": "Request something similar"
   }
 }

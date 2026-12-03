@@ -61,7 +61,7 @@ interface FeedbackVideo {
 }
 
 interface SubmissionDetail {
-  submission: { id: string; content: string; status: string };
+  submission: { id: string; content: string; status: string; published?: boolean };
   student: { display_name: string; email: string };
   assignment: { title: string };
   rubric: RubricReport | null;
@@ -304,16 +304,54 @@ function FeedbackVideosSection({
   );
 }
 
+function PortfolioAdminSection({
+  detail,
+  publishing,
+  onToggle,
+  t,
+}: {
+  detail: SubmissionDetail;
+  publishing: boolean;
+  onToggle: (published: boolean) => void;
+  t: Translate;
+}) {
+  const ready = detail.rubric?.portfolio_gate_passed === true;
+  const published = detail.submission.published === true;
+  return (
+    <section className="space-y-3 rounded-md border p-4" data-testid="admin-portfolio-publish">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-lg font-medium">{t("portfolioAdmin")}</h3>
+        <Badge variant={published ? "default" : "outline"}>
+          {published ? t("portfolioPublicada") : t("portfolioPrivada")}
+        </Badge>
+        {!ready ? <Badge variant="secondary">{t("portfolioNoReady")}</Badge> : null}
+      </div>
+      <p className="text-sm text-muted-foreground">{t("portfolioAdminHint")}</p>
+      <Button
+        type="button"
+        variant={published ? "destructive" : "default"}
+        disabled={!ready || publishing}
+        data-testid={published ? "admin-unpublish-pieza" : "admin-publish-pieza"}
+        onClick={() => onToggle(!published)}
+      >
+        {published ? t("portfolioDespublicar") : t("portfolioPublicar")}
+      </Button>
+    </section>
+  );
+}
+
 function EntregaDetailView({
   detail,
   commentBody,
   setCommentBody,
   submitting,
   uploadingVideo,
+  publishingPortfolio,
   canSaveFeedback,
   onSaveFeedback,
   onVideoUpload,
   onVideoDelete,
+  onPortfolioToggle,
   t,
 }: {
   detail: SubmissionDetail;
@@ -321,10 +359,12 @@ function EntregaDetailView({
   setCommentBody: (value: string) => void;
   submitting: boolean;
   uploadingVideo: boolean;
+  publishingPortfolio: boolean;
   canSaveFeedback: boolean;
   onSaveFeedback: (e: FormEvent) => void;
   onVideoUpload: (file: File | null) => Promise<void>;
   onVideoDelete: () => void;
+  onPortfolioToggle: (published: boolean) => void;
   t: Translate;
 }) {
   const videos = resolveVideos(detail);
@@ -349,6 +389,13 @@ function EntregaDetailView({
       </section>
 
       {detail.rubric ? <AutoInformeSection rubric={detail.rubric} t={t} /> : null}
+
+      <PortfolioAdminSection
+        detail={detail}
+        publishing={publishingPortfolio}
+        onToggle={onPortfolioToggle}
+        t={t}
+      />
 
       <FeedbackForm
         comments={detail.comments}
@@ -386,6 +433,7 @@ export default function EntregaDetailPage() {
   const [commentBody, setCommentBody] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [publishingPortfolio, setPublishingPortfolio] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
 
   const fetchDetail = useCallback(
@@ -496,6 +544,29 @@ export default function EntregaDetailPage() {
     }
   };
 
+  const handlePortfolioToggle = async (published: boolean) => {
+    if (publishingPortfolio) return;
+    setPublishingPortfolio(true);
+    setError("");
+    setSuccessMsg("");
+    try {
+      const result = await apiClient.post(
+        apiUrl(`/api/portfolio/submissions/${submissionId}/publish`),
+        { published },
+      );
+      if (!result.success) {
+        setError(result.error || t("errorPortfolioPublish"));
+        return;
+      }
+      setSuccessMsg(t("portfolioPublishOk"));
+      await fetchDetail({ soft: true });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("errorPortfolioPublish"));
+    } finally {
+      setPublishingPortfolio(false);
+    }
+  };
+
   if (authLoading) {
     return (
       <div className="space-y-4">
@@ -524,11 +595,15 @@ export default function EntregaDetailPage() {
         setCommentBody={setCommentBody}
         submitting={submitting}
         uploadingVideo={uploadingVideo}
+        publishingPortfolio={publishingPortfolio}
         canSaveFeedback={canSaveFeedback}
         onSaveFeedback={handleSaveFeedback}
         onVideoUpload={handleVideoUpload}
         onVideoDelete={() => {
           handleVideoDelete().catch(() => undefined);
+        }}
+        onPortfolioToggle={(published) => {
+          handlePortfolioToggle(published).catch(() => undefined);
         }}
         t={t}
       />

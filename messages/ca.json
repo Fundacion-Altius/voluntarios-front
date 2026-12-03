@@ -1200,7 +1200,16 @@
       "grabarNeedCamera": "Cal càmera i micròfon per a la bombolla. Pots pujar un vídeo.",
       "grabarComposeFailed": "No s’ha pogut compondre la gravació. Puja un vídeo o prova Chrome/Edge.",
       "grabarTooLarge": "El vídeo supera {mb} MiB. Regrava més curt o puja un altre fitxer.",
-      "grabarBadMime": "Tipus no permès. Usa mp4, webm o mov."
+      "grabarBadMime": "Tipus no permès. Usa mp4, webm o mov.",
+      "portfolioAdmin": "Portfolio públic",
+      "portfolioAdminHint": "Fallback d'admin: publica o despublica aquesta peça si està a punt.",
+      "portfolioPublicar": "Publicar al portfolio",
+      "portfolioDespublicar": "Despublicar del portfolio",
+      "portfolioNoReady": "No a punt per al portfolio (mitjana/crítics).",
+      "portfolioPublicada": "Publicada al portfolio",
+      "portfolioPrivada": "Privada",
+      "errorPortfolioPublish": "No s'ha pogut canviar la publicació del portfolio.",
+      "portfolioPublishOk": "Estat del portfolio actualitzat"
     },
     "leccion": {
       "editarLeccion": "Editar Lliçó",
@@ -2503,12 +2512,34 @@
         "video": "Vídeo i directes",
         "noticias": "Notícies",
         "logros": "Assoliments",
-        "ranking": "Rànquing"
+        "ranking": "Rànquing",
+        "portfolio": "Portfolio"
       },
       "mobile": {
         "notificaciones": "Avisos",
         "actividades": "Agenda"
       }
+    },
+    "portfolio": {
+      "titulo": "El meu portfolio",
+      "subtitulo": "Publica només les peces a punt. La resta queda a l'LMS.",
+      "cargando": "S'està carregant…",
+      "loginRequerido": "Inicia la sessió per gestionar el teu portfolio.",
+      "errorCargar": "No s'ha pogut carregar el portfolio.",
+      "errorPublicar": "No s'ha pogut actualitzar la publicació.",
+      "errorCopiar": "No s'ha pogut copiar l'enllaç.",
+      "copiarEnlace": "Copia l'enllaç",
+      "copiado": "Copiat",
+      "verPublico": "Veure públic",
+      "noBloquea": "Si una peça no està a punt, no bloqueja la resta del programa ni altres lliuraments.",
+      "ready": "A punt",
+      "noReady": "No a punt",
+      "publicada": "Publicada",
+      "privada": "Privada",
+      "publicar": "Publicar",
+      "despublicar": "Despublicar",
+      "soloReady": "Només peces a punt",
+      "vacio": "Encara no hi ha peces al teu portfolio."
     }
   },
   "impact": {
@@ -2901,5 +2932,24 @@
     "recomendacion": "Recomanació",
     "dejaFueraAviso": "Aquesta resposta finalitza el formulari i no el podràs enviar com a completat.",
     "volverInicio": "Tornar a l'inici"
+  },
+  "publicPortfolio": {
+    "cargando": "S'està carregant el portfolio…",
+    "notFound": "Portfolio no trobat.",
+    "piezaNotFound": "Peça no disponible.",
+    "anonimo": "Portfolio públic",
+    "ctaEncargos": "Encarregar una feina semblant",
+    "copiarContacto": "Copia el contacte",
+    "contactoCopiado": "Contacte copiat",
+    "ctaWhatsapp": "S'està obrint WhatsApp…",
+    "ctaMailto": "S'està obrint el correu…",
+    "ctaMailSubject": "Encàrrec des del teu portfolio",
+    "caseStudies": "Casos",
+    "caseStudy": "Cas",
+    "vacio": "Encara no hi ha peces públiques.",
+    "fov": "Sense puntuacions, rànquing ni feedback del TA a la vista pública.",
+    "fovDetail": "Detall públic: només contingut del cas. Sense rúbrica ni panell TA.",
+    "volverGrid": "Torna al portfolio",
+    "ctaEncargoParecido": "Encarregar alguna cosa semblant"
   }
 }
