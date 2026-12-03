@@ -348,6 +348,7 @@ function EntregaDetailView({
   uploadingVideo,
   publishingPortfolio,
   canSaveFeedback,
+  canPublishPortfolio,
   onSaveFeedback,
   onVideoUpload,
   onVideoDelete,
@@ -361,6 +362,8 @@ function EntregaDetailView({
   uploadingVideo: boolean;
   publishingPortfolio: boolean;
   canSaveFeedback: boolean;
+  /** Tenant admin only — TA `teacher` must not see publish controls (API already 403s). */
+  canPublishPortfolio: boolean;
   onSaveFeedback: (e: FormEvent) => void;
   onVideoUpload: (file: File | null) => Promise<void>;
   onVideoDelete: () => void;
@@ -390,12 +393,14 @@ function EntregaDetailView({
 
       {detail.rubric ? <AutoInformeSection rubric={detail.rubric} t={t} /> : null}
 
-      <PortfolioAdminSection
-        detail={detail}
-        publishing={publishingPortfolio}
-        onToggle={onPortfolioToggle}
-        t={t}
-      />
+      {canPublishPortfolio ? (
+        <PortfolioAdminSection
+          detail={detail}
+          publishing={publishingPortfolio}
+          onToggle={onPortfolioToggle}
+          t={t}
+        />
+      ) : null}
 
       <FeedbackForm
         comments={detail.comments}
@@ -421,11 +426,12 @@ function EntregaDetailView({
 
 export default function EntregaDetailPage() {
   const t = useTranslations("admin.cursos");
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, user } = useAuth();
   const router = useRouter();
   const params = useParams();
   const courseId = params.id as string;
   const submissionId = params.submissionId as string;
+  const canPublishPortfolio = (user as { role?: string } | null)?.role === "admin";
 
   const [detail, setDetail] = useState<SubmissionDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -597,6 +603,7 @@ export default function EntregaDetailPage() {
         uploadingVideo={uploadingVideo}
         publishingPortfolio={publishingPortfolio}
         canSaveFeedback={canSaveFeedback}
+        canPublishPortfolio={canPublishPortfolio}
         onSaveFeedback={handleSaveFeedback}
         onVideoUpload={handleVideoUpload}
         onVideoDelete={() => {

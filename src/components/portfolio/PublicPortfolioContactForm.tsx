@@ -19,6 +19,8 @@ export function PublicPortfolioContactForm({ slug, displayName, emphasis = "defa
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  /** Honeypot — leave empty; bots often fill "website" (same as booking). */
+  const [website, setWebsite] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -29,10 +31,13 @@ export function PublicPortfolioContactForm({ slug, displayName, emphasis = "defa
     e.preventDefault();
     setBusy(true);
     setError("");
-    const res = await apiClient<{ ok: boolean }>(apiUrl(`/api/portfolio/${encodeURIComponent(slug)}/contact`), {
-      method: "POST",
-      body: JSON.stringify({ name, email, message }),
-    });
+    const res = await apiClient<{ ok: boolean; notified?: boolean }>(
+      apiUrl(`/api/portfolio/${encodeURIComponent(slug)}/contact`),
+      {
+        method: "POST",
+        body: JSON.stringify({ name, email, message, website }),
+      },
+    );
     setBusy(false);
     if (!res.success) {
       setError(res.error || t("contactError"));
@@ -42,6 +47,7 @@ export function PublicPortfolioContactForm({ slug, displayName, emphasis = "defa
     setName("");
     setEmail("");
     setMessage("");
+    setWebsite("");
   }
 
   const shell = inverse
@@ -109,6 +115,19 @@ export function PublicPortfolioContactForm({ slug, displayName, emphasis = "defa
               onChange={(e) => setMessage(e.target.value)}
               className={field}
               data-testid="contact-message"
+            />
+          </label>
+          {/* Honeypot — leave empty; bots often fill "website" */}
+          <label className="hidden" aria-hidden="true">
+            Website
+            <input
+              type="text"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              data-testid="contact-website"
             />
           </label>
           {error ? (
