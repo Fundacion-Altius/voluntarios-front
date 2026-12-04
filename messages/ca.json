@@ -2741,7 +2741,6 @@
         "removeDraft": "Treu",
         "sendDrafts": "Envia-ho tot",
         "sendSelected": "Envia les seleccionades",
-        "removeSelected": "Treu les seleccionades ({n})",
         "draftSelected": "{n} pendents seleccionades",
         "selectAllDrafts": "Selecciona-ho tot",
         "selectDraft": "Seleccionar {name}",

@@ -1111,9 +1111,10 @@ test.describe('Comandero 10.2 product asks', () => {
       await expect(page.getByTestId('comandero-draft-batch')).toBeVisible();
       await expect(page.getByTestId('comandero-send-drafts')).toBeVisible();
       await expect(page.getByTestId('comandero-send-drafts-count')).toHaveText('1');
-      // No permanent Confirmar / Anular / per-row Quitar on draft rows.
+      // Per-draft ✕ to remove; no batch Quitar / permanent Anular on drafts.
+      await expect(page.getByTestId('comandero-cancel-draft')).toHaveCount(1);
+      await expect(page.getByTestId('comandero-remove-selected-drafts')).toHaveCount(0);
       await expect(page.getByTestId('comandero-void-line')).toHaveCount(0);
-      await expect(page.getByTestId('comandero-cancel-draft')).toHaveCount(0);
       await dismissWaiterSheet(page);
 
       // Draft must not appear in cocina until Enviar seleccionados.
@@ -1122,7 +1123,7 @@ test.describe('Comandero 10.2 product asks', () => {
 
       await page.getByTestId('comandero-tab-camarero').click();
       await openWaiterSheet(page);
-      await page.getByTestId('comandero-remove-selected-drafts').click();
+      await page.getByTestId('comandero-cancel-draft').click();
       await expect(page.getByTestId('comandero-draft-line')).toHaveCount(0, { timeout: 8000 });
 
       await waiterAddDraft(page, seed.platoName);

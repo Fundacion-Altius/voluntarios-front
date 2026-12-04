@@ -2741,7 +2741,6 @@
         "removeDraft": "Remove",
         "sendDrafts": "Send all",
         "sendSelected": "Send selected",
-        "removeSelected": "Remove selected ({n})",
         "draftSelected": "{n} pending selected",
         "selectAllDrafts": "Select all",
         "selectDraft": "Select {name}",

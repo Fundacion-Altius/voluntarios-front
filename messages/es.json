@@ -2741,7 +2741,6 @@
         "removeDraft": "Quitar",
         "sendDrafts": "Enviar todo",
         "sendSelected": "Enviar seleccionados",
-        "removeSelected": "Quitar seleccionados ({n})",
         "draftSelected": "{n} pendientes seleccionados",
         "selectAllDrafts": "Seleccionar todo",
         "selectDraft": "Seleccionar {name}",
