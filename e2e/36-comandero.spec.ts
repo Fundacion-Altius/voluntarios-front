@@ -1264,12 +1264,20 @@ test.describe('Comandero 10.2 product asks', () => {
       await page.getByTestId('comandero-session-close').click();
       const summary = page.getByTestId('comandero-session-summary');
       await expect(summary).toBeVisible({ timeout: 8000 });
+      await expect(summary.getByTestId('comandero-summary-kpis')).toBeVisible();
       await expect(summary.getByTestId('comandero-summary-recaudacion')).toBeVisible();
       await expect(summary.getByTestId('comandero-summary-cocina')).toBeVisible();
       await expect(summary.getByTestId('comandero-summary-barra')).toBeVisible();
       await expect(summary.getByTestId('comandero-summary-camarero')).toBeVisible();
+      await expect(summary.getByTestId('comandero-summary-phases')).toContainText(/min/);
+      await expect(summary.getByTestId('comandero-summary-waiters')).toBeVisible();
+      await expect(summary.getByTestId('comandero-summary-waiter-row').first()).toBeVisible();
+      await expect(summary.getByTestId('comandero-summary-fastest')).toContainText(/Mesa/);
       // DEMO Merluza (16,50) + Caña (2,50) — seed reuses aula carta, no timestamped junk.
       await expect(summary.getByTestId('comandero-summary-recaudacion')).toContainText(/19[,.]00|€/);
+      await summary.screenshot({
+        path: 'e2e/screenshots/comandero-end-service-dashboard.png',
+      });
     } finally {
       await cleanupSeed(request, seed);
     }
