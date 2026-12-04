@@ -4,11 +4,14 @@ import { adminLogin, authHeaders, loginAsBrowserOnHost } from './helpers';
 /**
  * Comandero (KL-E-022) end-to-end — browser stories only (KL-US-037…043 + UI FOVs).
  *
- * HTTP 409/403/isolation/snapshot/reclose/non-Altius Host →
- * comanderoApi.spec.ts / comanderoRolesApi.spec.ts (not this file).
+ * Hard rule: every `test` drives real UI (clicks / navigation / visible asserts).
+ * Zero page.request-only or fetch-only outcome asserts in this file.
  *
- * Incidental seed uses same-origin /api/comandero via the Altius front host
- * (Next rewrite), never BACKEND_URL or page.request outcome asserts.
+ * HTTP 409/403/isolation/snapshot/reclose/non-Altius Host →
+ * comanderoApi.spec.ts / comanderoRolesApi.spec.ts / comandero.integration.test.ts.
+ *
+ * Incidental same-origin /api/comandero seed (or teacher-close stimulus) is OK only when
+ * the test then asserts in the browser. afterEach/afterAll restore DEMO_DISHES carta.
  */
 
 const base = new URL(process.env.NEXTAUTH_URL || 'http://localhost:3000');
@@ -52,14 +55,23 @@ interface Carta {
   bebidaName: string;
 }
 
-/** Menu ids created by this file — purged in afterEach/afterAll so the shared tenant carta stays clean. */
-const trackedMenuIds = new Set<string>();
+/**
+ * Classroom carta allowlist (seedAltiusDemo DEMO_DISHES). Anything else left by e2e
+ * (Croquetas s41-<timestamp>, Tortilla…, E2E…) is deleted in afterEach/afterAll so a
+ * Playwright run cannot refill the teacher carta for the next human QA.
+ */
+const DEMO_CARTA = new Set([
+  'Croquetas de jamón',
+  'Merluza a la plancha',
+  'Ensalada de temporada',
+  'Tarta de queso',
+  'Caña',
+  'Agua con gas',
+  'Café solo',
+  'Refresco de limón',
+]);
 
-function trackMenuIds(...ids: Array<string | undefined | null>) {
-  for (const id of ids) if (id) trackedMenuIds.add(id);
-}
-
-/** Create one uniquely-named plato (6,00) and bebida (2,50) in the tenant carta. */
+/** Create one uniquely-named plato (6,00) and bebida (2,50) for unambiguous session tiles. */
 async function seedCarta(request: Parameters<typeof adminLogin>[0], tag: string): Promise<Carta> {
   const headers = await apiHeaders(request);
   const platoName = `Croquetas ${tag}`;
@@ -70,28 +82,18 @@ async function seedCarta(request: Parameters<typeof adminLogin>[0], tag: string)
   const bebida = await (
     await request.fetch(`${api}/menu`, { method: 'POST', headers, data: { name: bebidaName, category: 'bebida', price_cents: 250 } })
   ).json();
-  trackMenuIds(plato.id, bebida.id);
   return { platoId: plato.id, bebidaId: bebida.id, platoName, bebidaName };
 }
 
-/** Resolve UI-created carta rows by name and track them for purge (s37/s43). */
-async function trackMenuByNames(request: Parameters<typeof adminLogin>[0], ...names: string[]) {
+/** Delete every classroom menu row that is not a DEMO_DISHES name. */
+async function restoreDemoCarta(request: Parameters<typeof adminLogin>[0]) {
   const headers = await apiHeaders(request);
   const menu = await (await request.fetch(`${api}/menu`, { headers })).json();
   if (!Array.isArray(menu)) return;
   for (const item of menu) {
-    if (item?.id && typeof item.name === 'string' && names.includes(item.name)) {
-      trackMenuIds(item.id);
-    }
-  }
-}
-
-async function purgeTrackedMenu(request: Parameters<typeof adminLogin>[0]) {
-  if (trackedMenuIds.size === 0) return;
-  const headers = await apiHeaders(request);
-  for (const id of [...trackedMenuIds]) {
-    await request.fetch(`${api}/menu/${id}`, { method: 'DELETE', headers });
-    trackedMenuIds.delete(id);
+    if (!item?.id || typeof item.name !== 'string') continue;
+    if (DEMO_CARTA.has(item.name)) continue;
+    await request.fetch(`${api}/menu/${item.id}`, { method: 'DELETE', headers });
   }
 }
 
@@ -149,14 +151,14 @@ async function closeTrackedSessions(
 test.afterEach(async ({ request }) => {
   await closeTrackedSessions(request, closeAfterTest);
   closeAfterTest.clear();
-  await purgeTrackedMenu(request);
+  await restoreDemoCarta(request);
 });
 
 test.afterAll(async () => {
   const request = await apiContext.newContext();
   try {
     await closeTrackedSessions(request, heldSessionLabels);
-    await purgeTrackedMenu(request);
+    await restoreDemoCarta(request);
   } finally {
     heldSessionLabels.clear();
     await request.dispose();
@@ -169,8 +171,6 @@ async function cleanupSeed(request: Parameters<typeof adminLogin>[0], seed: Cart
   if (seed.sessionId) await request.fetch(`${api}/sessions/${seed.sessionId}/close`, { method: 'POST', headers, data: {} });
   await request.fetch(`${api}/menu/${seed.platoId}`, { method: 'DELETE', headers });
   await request.fetch(`${api}/menu/${seed.bebidaId}`, { method: 'DELETE', headers });
-  trackedMenuIds.delete(seed.platoId);
-  trackedMenuIds.delete(seed.bebidaId);
 }
 
 /** Log in as the docente (admin) on the Altius host and open the admin comandero page. */
@@ -282,7 +282,7 @@ test.describe('KL-US-037 carta del aula + snapshot inmutable', () => {
   test.describe.configure({ timeout: 120000 });
   const tag = `s37-${Date.now()}`;
 
-  test('docente crea carta por UI; plato va a cocina, bebida a barra', async ({ page, request }) => {
+  test('docente crea carta por UI; plato va a cocina, bebida a barra', async ({ page }) => {
     await openAdmin(page);
 
     const tortilla = `Tortilla ${tag}`;
@@ -290,6 +290,7 @@ test.describe('KL-US-037 carta del aula + snapshot inmutable', () => {
 
     // The dev carta is shared per tenant, so assert this test's own rows by name
     // (not a global count). Each row is <name | station | price | delete>.
+    // afterEach restoreDemoCarta removes these so the teacher carta stays DEMO_DISHES-only.
     await page.getByTestId('comandero-item-name').fill(tortilla);
     await page.getByTestId('comandero-item-price').fill('6');
     await page.getByTestId('comandero-item-add').click();
@@ -302,26 +303,47 @@ test.describe('KL-US-037 carta del aula + snapshot inmutable', () => {
     await page.getByRole('option', { name: 'Bebida (barra)' }).click();
     await page.getByTestId('comandero-item-add').click();
     await expectMenuRow(page, agua, 'Barra');
-    await trackMenuByNames(request, tortilla, agua);
   });
 
   // Snapshot immutability after carta delete → comanderoApi "keeps the session snapshot…"
 });
 
 test.describe('KL-US-038 mesas y apertura de comanda', () => {
-  test.describe.configure({ mode: 'serial', timeout: 120000 });
+  test.describe.configure({ timeout: 120000 });
   const tag = `s38-${Date.now()}`;
 
-  test('camarero abre comanda en mesa libre; la 2a abierta se bloquea', async ({ page, request }) => {
-    const { sessionLabel } = await seedSession(request, tag, true);
-    await openPortal(page, sessionLabel, 'camarero');
-    await page.getByTestId('comandero-waiter-table').first().waitFor({ timeout: 15000 });
+  test('camarero abre comanda, anade plato; Abrir desaparece (2a abierta bloqueada en UI)', async ({ page, request }) => {
+    // Incidental API seed only; assertions are browser UI. HTTP 409 twin → comanderoApi / integration.
+    const seed = await seedSession(request, tag);
+    try {
+      await openPortal(page, seed.sessionLabel, 'camarero');
+      const table = page.getByTestId('comandero-waiter-table').first();
+      await table.waitFor({ timeout: 15000 });
 
-    await page.getByTestId('comandero-open-order').first().click();
-    // Once open, the mesa sheet shows the carta tiles and "+ Abrir" is gone for that table.
-    await expect(page.getByTestId('comandero-waiter-sheet')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('comandero-item-select')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('comandero-open-order')).toHaveCount(0);
+      // Open the free table.
+      await page.getByTestId('comandero-open-order').first().click();
+      await expect(page.getByTestId('comandero-waiter-sheet')).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId('comandero-item-select')).toBeVisible({ timeout: 15000 });
+
+      // Place an order line in the sheet.
+      await page.getByTestId('comandero-menu-tile').filter({ hasText: seed.platoName }).click();
+      await expect(page.getByTestId('comandero-waiter-sheet').getByText(seed.platoName)).toBeVisible({
+        timeout: 15000,
+      });
+
+      // Back on the floor: Abrir is gone — UI blocks a second open (no open-order button).
+      await dismissWaiterSheet(page);
+      await expect(page.getByTestId('comandero-open-order')).toHaveCount(0);
+      await expect(table).not.toContainText(/Libre/i);
+
+      // Re-entering the mesa opens the existing sheet; still no second Abrir.
+      await page.getByTestId('comandero-waiter-open-sheet').first().click();
+      await expect(page.getByTestId('comandero-waiter-sheet')).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId('comandero-open-order')).toHaveCount(0);
+      await expect(page.getByTestId('comandero-waiter-sheet').getByText(seed.platoName)).toBeVisible();
+    } finally {
+      await cleanupSeed(request, seed);
+    }
   });
 });
 
@@ -423,18 +445,18 @@ test.describe('KL-US-043 vista de sala del docente por polling + resumen', () =>
   const tag = `s43-${Date.now()}`;
   let sessionLabel = '';
 
-  test('docente ve la mesa en la sala y cierra con resumen', async ({ page, request }) => {
+  test('docente ve la mesa en la sala y cierra con resumen', async ({ page }) => {
     sessionLabel = `Sala ${tag}`;
     trackSessionLabel(sessionLabel);
     await openAdmin(page);
 
     // Need a carta item so the session is usable, then start + add a table.
+    // afterEach restoreDemoCarta removes the temporary plato.
     const platoName = `Plato ${tag}`;
     await page.getByTestId('comandero-item-name').fill(platoName);
     await page.getByTestId('comandero-item-price').fill('5');
     await page.getByTestId('comandero-item-add').click();
     await page.getByTestId('comandero-menu-row').first().waitFor({ timeout: 15000 });
-    await trackMenuByNames(request, platoName);
 
     await goAdminAbrir(page);
     await page.getByTestId('comandero-session-label').fill(sessionLabel);
@@ -466,10 +488,9 @@ test.describe('Comandero edge cases (browser)', () => {
     await expect(page.getByTestId('comandero-portal-current')).toHaveText(rx(seed.sessionLabel));
     await expect(page.locator('body')).not.toContainText(seed.sessionId);
 
-    // The teacher closes the service while the student is inside (cleans up the session too).
+    // Teacher-close stimulus via API (not an assert); the student must see the closed banner.
     const headers = await apiHeaders(request);
-    const closed = await request.fetch(`${api}/sessions/${seed.sessionId}/close`, { method: 'POST', headers, data: {} });
-    expect(closed.ok()).toBeTruthy();
+    await request.fetch(`${api}/sessions/${seed.sessionId}/close`, { method: 'POST', headers, data: {} });
 
     // The next poll tells the student, instead of leaving a dead screen.
     await expect(page.getByTestId('comandero-portal-closed')).toBeVisible({ timeout: 15000 });
