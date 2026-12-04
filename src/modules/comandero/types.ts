@@ -5,7 +5,11 @@
 
 export type Station = 'cocina' | 'barra';
 export type ItemCategory = 'plato' | 'bebida';
-export type LineStatus = 'pedido' | 'en_preparacion' | 'listo' | 'servido';
+/**
+ * borrador = waiter draft (not yet sent); confirm → pedido.
+ * anulado = voided after send (keeps reason for estación).
+ */
+export type LineStatus = 'borrador' | 'pedido' | 'en_preparacion' | 'listo' | 'servido' | 'anulado';
 export type OrderStatus = 'abierta' | 'servida' | 'cobrada' | 'cerrada';
 export type SessionStatus = 'activa' | 'cerrada';
 
@@ -66,6 +70,7 @@ export interface OrderLine {
   price_cents: number;
   status: LineStatus;
   note: string | null;
+  void_reason?: string | null;
   ordered_at: string;
   preparing_at: string | null;
   ready_at: string | null;
@@ -97,9 +102,33 @@ export interface FloorState {
   tables: FloorTable[];
 }
 
+export interface StationReport {
+  lines_ready: number;
+  lines_served: number;
+  avg_prep_ms: number;
+}
+
+/** Per-mesa camarero KPIs (aula: one student ≈ one mesa). */
+export interface WaiterReport {
+  table_id: string;
+  table_label: string;
+  lines_served: number;
+  orders_closed: number;
+  /** null = no sample; 0 = instant serve. */
+  avg_serve_ms: number | null;
+  avg_ticket_ms: number | null;
+}
+
 export interface SessionSummary {
   session_id: string;
   avg_phase_ms: { pedido: number; en_preparacion: number; listo: number };
   waiting_lines: number;
   service_order: Array<{ line_id: string; name: string; served_at: string | null }>;
+  /** Simulated till — sum of closed-order subtotals (no real payment). */
+  recaudacion_cents: number;
+  stations: { cocina: StationReport; barra: StationReport };
+  camarero: { orders_closed: number; lines_served: number; recaudacion_cents: number };
+  /** Per-mesa camarero leaderboard (fastest serve first). */
+  waiters?: WaiterReport[];
+  fastest_waiter_label?: string | null;
 }

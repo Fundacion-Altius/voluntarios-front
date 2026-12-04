@@ -75,11 +75,30 @@ function mockBackend() {
       reply: () =>
         jsonResponse({
           session_id: 's1',
-          avg_phase_ms: { pedido: 1500, en_preparacion: 2500, listo: 500 },
+          avg_phase_ms: { pedido: 90_000, en_preparacion: 150_000, listo: 30_000 },
           waiting_lines: 1,
           service_order: [{ line_id: 'l1', name: 'Croquetas', served_at: null }],
+          recaudacion_cents: 600,
+          stations: {
+            cocina: { lines_ready: 1, lines_served: 1, avg_prep_ms: 150_000 },
+            barra: { lines_ready: 0, lines_served: 0, avg_prep_ms: 0 },
+          },
+          camarero: { orders_closed: 1, lines_served: 1, recaudacion_cents: 600 },
+          waiters: [
+            {
+              table_id: 't1',
+              table_label: 'Mesa 1',
+              lines_served: 1,
+              orders_closed: 1,
+              avg_serve_ms: 30_000,
+              avg_ticket_ms: 270_000,
+            },
+          ],
+          fastest_waiter_label: 'Mesa 1',
         }),
     },
+    // Docente re-entry: empty open list by default so tests that start a session stay deterministic.
+    { method: 'GET', suffix: '/sessions', reply: () => jsonResponse([]) },
   ];
 
   global.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -87,7 +106,10 @@ function mockBackend() {
     const method = (init?.method ?? 'GET').toUpperCase();
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     if (method === 'POST') state.posts.push({ url, body });
-    const route = routes.find((r) => r.method === method && url.endsWith(r.suffix));
+    // Prefer the most specific suffix match (longest wins) so `/sessions/s1/close` beats `/sessions`.
+    const route = routes
+      .filter((r) => r.method === method && url.endsWith(r.suffix))
+      .sort((a, b) => b.suffix.length - a.suffix.length)[0];
     return route ? route.reply(body) : jsonResponse({}, 404);
   }) as unknown as typeof fetch;
 
@@ -163,10 +185,10 @@ describe('Comandero admin: practice session', () => {
     await userEvent.type(await screen.findByTestId('comandero-session-label'), 'Servicio mediodía');
     await userEvent.click(screen.getByTestId('comandero-session-start'));
 
-    await userEvent.type(await screen.findByTestId('comandero-table-label'), 'Mesa 1');
-    await userEvent.click(screen.getByTestId('comandero-table-add'));
-    await userEvent.type(screen.getByTestId('comandero-table-label'), 'Mesa 2');
-    await userEvent.click(screen.getByTestId('comandero-table-add'));
+    const count = await screen.findByTestId('comandero-table-count');
+    await userEvent.clear(count);
+    await userEvent.type(count, '2');
+    await userEvent.click(screen.getByTestId('comandero-table-batch-add'));
 
     const tables = await waitFor(() => {
       const found = screen.getAllByTestId('comandero-floor-table');
@@ -180,10 +202,14 @@ describe('Comandero admin: practice session', () => {
 
     await userEvent.click(screen.getByTestId('comandero-session-close'));
 
-    const summary = await screen.findByTestId('comandero-session-summary');
-    expect(summary).toHaveTextContent('Líneas en espera al cerrar: 1');
-    expect(summary).toHaveTextContent('Ítems servidos: 1');
-    expect(summary).toHaveTextContent('pedido 1.5 · preparación 2.5 · listo 0.5');
+    await screen.findByTestId('comandero-session-summary');
+    expect(screen.getByTestId('comandero-summary-waiting')).toHaveTextContent('1');
+    expect(screen.getByTestId('comandero-summary-served')).toHaveTextContent('1');
+    expect(screen.getByTestId('comandero-summary-phases')).toHaveTextContent(/1[,.]5/);
+    expect(screen.getByTestId('comandero-summary-phases')).toHaveTextContent(/2[,.]5/);
+    expect(screen.getByTestId('comandero-summary-phases')).toHaveTextContent(/0[,.]5/);
+    expect(screen.getByTestId('comandero-summary-fastest')).toHaveTextContent('Mesa 1');
+    expect(screen.getByTestId('comandero-summary-waiter-row')).toHaveAttribute('data-fastest', 'true');
     expect(screen.getByTestId('comandero-session-start')).toBeInTheDocument();
   });
 });

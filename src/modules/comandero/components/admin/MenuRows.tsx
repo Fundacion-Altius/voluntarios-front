@@ -24,6 +24,8 @@ export function MenuRows({ items, onRemove }: { items: MenuItem[]; onRemove: (id
             {item.name}
           </div>
           <span
+            data-testid="comandero-menu-row-station"
+            data-station={item.category === 'bebida' ? 'barra' : 'cocina'}
             className={
               item.category === 'bebida'
                 ? 'rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-800'

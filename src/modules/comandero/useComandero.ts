@@ -123,7 +123,18 @@ export function useComanderoStation(sessionId: string | null, station: Station) 
     return res.success ? null : res.error;
   };
 
-  return { lines, error, advance, refresh: tick };
+  /** Advance several lines (multi-select). Stops on first error; always refreshes the queue. */
+  const advanceMany = async (lineIds: string[]) => {
+    let firstError: string | null = null;
+    for (const id of lineIds) {
+      const res = await comanderoApi.advanceLine(id);
+      if (!res.success && !firstError) firstError = res.error;
+    }
+    await tick();
+    return firstError;
+  };
+
+  return { lines, error, advance, advanceMany, refresh: tick };
 }
 
 /**

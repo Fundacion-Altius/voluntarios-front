@@ -48,8 +48,12 @@ export function MenuForm({ onAdd }: { onAdd: AddMenuItem }) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="plato">{t('plato')}</SelectItem>
-              <SelectItem value="bebida">{t('bebida')}</SelectItem>
+              <SelectItem value="plato" data-testid="comandero-item-category-plato">
+                {t('plato')}
+              </SelectItem>
+              <SelectItem value="bebida" data-testid="comandero-item-category-bebida">
+                {t('bebida')}
+              </SelectItem>
             </SelectContent>
           </Select>
         </div>

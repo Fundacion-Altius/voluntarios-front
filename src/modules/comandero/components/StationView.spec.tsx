@@ -6,10 +6,12 @@ import { StationView } from './StationView';
 const SESSION = '11111111-1111-1111-1111-111111111111';
 
 function jsonResponse(body: unknown, status = 200) {
+  const payload = body === undefined ? '' : JSON.stringify(body);
   return Promise.resolve({
     ok: status >= 200 && status < 300,
     status,
     json: () => Promise.resolve(body),
+    text: () => Promise.resolve(payload),
   });
 }
 
@@ -37,7 +39,7 @@ describe('StationView (KL-S-050 cola de estación)', () => {
     global.fetch = originalFetch;
   });
 
-  it('renders only its station queue and advances a line', async () => {
+  it('renders only its station queue and advances a selected line', async () => {
     const advanceCalls: string[] = [];
     global.fetch = jest.fn((input: RequestInfo | URL) => {
       const url = String(input);
@@ -61,8 +63,9 @@ describe('StationView (KL-S-050 cola de estación)', () => {
     expect(await screen.findByText('Croquetas')).toBeInTheDocument();
     expect(screen.getByText(/sin gluten/)).toBeInTheDocument();
 
-    // Advancing calls the advance endpoint for this line.
-    await userEvent.click(screen.getByRole('button', { name: /empezar a preparar/i }));
+    // Whole-row tap selects, then batch advance.
+    await userEvent.click(screen.getByTestId('comandero-station-line'));
+    await userEvent.click(screen.getByTestId('comandero-advance-selected'));
     await waitFor(() => expect(advanceCalls.length).toBeGreaterThan(0));
   });
 
@@ -80,5 +83,43 @@ describe('StationView (KL-S-050 cola de estación)', () => {
     );
 
     expect(await screen.findByText(/no hay comandas pendientes/i)).toBeInTheDocument();
+  });
+
+  it('advances several selected lines together', async () => {
+    const line2 = {
+      ...cocinaLine,
+      id: 'line-2',
+      name: 'Merluza',
+      note: null,
+      table_id: 't1',
+      table_label: 'Mesa 1',
+    };
+    const advanceCalls: string[] = [];
+    global.fetch = jest.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/stations/cocina')) {
+        return jsonResponse([cocinaLine, line2]) as ReturnType<typeof fetch>;
+      }
+      if (url.includes('/lines/') && url.includes('/advance')) {
+        advanceCalls.push(url);
+        return jsonResponse({ ...cocinaLine, status: 'en_preparacion' }) as ReturnType<typeof fetch>;
+      }
+      return jsonResponse({}, 404) as ReturnType<typeof fetch>;
+    }) as unknown as typeof fetch;
+
+    render(
+      <TestProviders>
+        <StationView sessionId={SESSION} station="cocina" />
+      </TestProviders>,
+    );
+
+    expect(await screen.findByText('Croquetas')).toBeInTheDocument();
+    expect(screen.getByText('Merluza')).toBeInTheDocument();
+
+    const rows = screen.getAllByTestId('comandero-station-line');
+    await userEvent.click(rows[0]);
+    await userEvent.click(rows[1]);
+    await userEvent.click(screen.getByTestId('comandero-advance-selected'));
+    await waitFor(() => expect(advanceCalls.length).toBe(2));
   });
 });
