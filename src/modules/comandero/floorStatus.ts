@@ -4,17 +4,19 @@ import type { FloorTable, LineStatus, OrderLine } from './types';
 export type FloorTone = 'libre' | 'pedido' | 'cocina' | 'listo';
 
 const RANK: Record<LineStatus, number> = {
+  anulado: 0,
   servido: 0,
-  pedido: 1,
-  en_preparacion: 2,
-  listo: 3,
+  borrador: 1,
+  pedido: 2,
+  en_preparacion: 3,
+  listo: 4,
 };
 
 /** Highest-priority open line status drives the tile colour (listo wins). */
 export function dominantLineStatus(lines: OrderLine[]): LineStatus | null {
   let best: LineStatus | null = null;
   for (const line of lines) {
-    if (line.status === 'servido') continue;
+    if (line.status === 'servido' || line.status === 'anulado') continue;
     if (!best || RANK[line.status] > RANK[best]) best = line.status;
   }
   return best;
@@ -33,8 +35,21 @@ export function readyLines(lines: OrderLine[]): OrderLine[] {
   return lines.filter((l) => l.status === 'listo');
 }
 
+export function draftLines(lines: OrderLine[]): OrderLine[] {
+  return lines.filter((l) => l.status === 'borrador');
+}
+
+/** Confirmed lines still needing kitchen/bar/serve work (excludes drafts + voids). */
 export function unservedLines(lines: OrderLine[]): OrderLine[] {
-  return lines.filter((l) => l.status !== 'servido');
+  return lines.filter((l) => l.status !== 'servido' && l.status !== 'borrador' && l.status !== 'anulado');
+}
+
+export function canWaiterVoid(status: LineStatus): boolean {
+  return status === 'pedido' || status === 'en_preparacion';
+}
+
+export function canDocenteVoid(status: LineStatus): boolean {
+  return status === 'listo' || status === 'servido';
 }
 
 /** Wait seconds from the most relevant timestamp for a station ticket. */

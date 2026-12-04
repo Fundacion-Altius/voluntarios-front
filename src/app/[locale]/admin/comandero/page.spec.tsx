@@ -78,8 +78,16 @@ function mockBackend() {
           avg_phase_ms: { pedido: 1500, en_preparacion: 2500, listo: 500 },
           waiting_lines: 1,
           service_order: [{ line_id: 'l1', name: 'Croquetas', served_at: null }],
+          recaudacion_cents: 600,
+          stations: {
+            cocina: { lines_ready: 1, lines_served: 1, avg_prep_ms: 2500 },
+            barra: { lines_ready: 0, lines_served: 0, avg_prep_ms: 0 },
+          },
+          camarero: { orders_closed: 1, lines_served: 1, recaudacion_cents: 600 },
         }),
     },
+    // Docente re-entry: empty open list by default so tests that start a session stay deterministic.
+    { method: 'GET', suffix: '/sessions', reply: () => jsonResponse([]) },
   ];
 
   global.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -87,7 +95,10 @@ function mockBackend() {
     const method = (init?.method ?? 'GET').toUpperCase();
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     if (method === 'POST') state.posts.push({ url, body });
-    const route = routes.find((r) => r.method === method && url.endsWith(r.suffix));
+    // Prefer the most specific suffix match (longest wins) so `/sessions/s1/close` beats `/sessions`.
+    const route = routes
+      .filter((r) => r.method === method && url.endsWith(r.suffix))
+      .sort((a, b) => b.suffix.length - a.suffix.length)[0];
     return route ? route.reply(body) : jsonResponse({}, 404);
   }) as unknown as typeof fetch;
 

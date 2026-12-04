@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChefHat, Wine } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
@@ -28,11 +28,17 @@ function oldestWait(lines: QueueLine[], now: number): number {
   return Math.max(0, ...lines.map((l) => waitSeconds(l, now)));
 }
 
-function primaryLine(lines: QueueLine[]): QueueLine {
-  const preparing = lines.find((l) => l.status === 'en_preparacion');
+function activeLines(lines: QueueLine[]): QueueLine[] {
+  return lines.filter((l) => l.status !== 'anulado');
+}
+
+function primaryLine(lines: QueueLine[]): QueueLine | null {
+  const live = activeLines(lines);
+  if (live.length === 0) return null;
+  const preparing = live.find((l) => l.status === 'en_preparacion');
   if (preparing) return preparing;
-  const ordered = lines.find((l) => l.status === 'pedido');
-  return ordered ?? lines[0];
+  const ordered = live.find((l) => l.status === 'pedido');
+  return ordered ?? live[0];
 }
 
 export function StationView({ sessionId, station }: { sessionId: string; station: Station }) {
@@ -40,9 +46,10 @@ export function StationView({ sessionId, station }: { sessionId: string; station
   const tStatus = useTranslations('comandero.status');
   const locale = useLocale();
   const stationName = t(`role.${station}`);
-  const { lines, error, advance } = useComanderoStation(sessionId, station);
-  const [pending, setPending] = useState<string | null>(null);
+  const { lines, error, advance, advanceMany } = useComanderoStation(sessionId, station);
+  const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -50,12 +57,49 @@ export function StationView({ sessionId, station }: { sessionId: string; station
     return () => clearInterval(id);
   }, []);
 
-  const onAdvance = async (lineId: string) => {
+  // Drop selections for lines that left the queue after an advance.
+  useEffect(() => {
+    const live = new Set(lines.map((l) => l.id));
+    setSelected((prev) => {
+      const next = new Set(Array.from(prev).filter((id) => live.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [lines]);
+
+  const selectedLines = useMemo(
+    () => lines.filter((l) => selected.has(l.id) && l.status !== 'anulado'),
+    [lines, selected],
+  );
+  const bulkStatus: LineStatus | null =
+    selectedLines.length > 0 && selectedLines.every((l) => l.status === selectedLines[0].status)
+      ? selectedLines[0].status
+      : null;
+
+  const toggle = (lineId: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(lineId)) next.delete(lineId);
+      else next.add(lineId);
+      return next;
+    });
+  };
+
+  const onAdvanceOne = async (lineId: string) => {
     setActionError(null);
-    setPending(lineId);
+    setPending(true);
     const err = await advance(lineId);
     if (err) setActionError(err);
-    setPending(null);
+    setPending(false);
+  };
+
+  const onAdvanceSelected = async () => {
+    if (selectedLines.length === 0) return;
+    setActionError(null);
+    setPending(true);
+    const err = await advanceMany(selectedLines.map((l) => l.id));
+    if (err) setActionError(err);
+    setSelected(new Set());
+    setPending(false);
   };
 
   const Icon = station === 'barra' ? Wine : ChefHat;
@@ -84,6 +128,22 @@ export function StationView({ sessionId, station }: { sessionId: string; station
       {error && <p className="mb-3 rounded-md bg-red-950/50 p-2 text-sm text-red-200">{error}</p>}
       {actionError && <p className="mb-3 rounded-md bg-red-950/50 p-2 text-sm text-red-200">{actionError}</p>}
 
+      {selectedLines.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-[#2b2e40] p-3" data-testid="comandero-station-bulk">
+          <span className="text-sm text-[#d7dae8]">{t('station.selected', { n: selectedLines.length })}</span>
+          <Button
+            className="min-h-11 rounded-xl bg-[#e2bd7a] text-[#1a1408] hover:bg-[#d4ad68]"
+            data-testid="comandero-advance-selected"
+            disabled={pending}
+            onClick={() => void onAdvanceSelected()}
+          >
+            {bulkStatus
+              ? t(`station.${nextActionKey(bulkStatus)}`)
+              : t('station.advanceSelected', { n: selectedLines.length })}
+          </Button>
+        </div>
+      )}
+
       {lines.length === 0 ? (
         <p className="text-sm text-[#a7abc0]">
           {t('station.empty', { station: stationName.toLocaleLowerCase(locale) })}
@@ -91,9 +151,10 @@ export function StationView({ sessionId, station }: { sessionId: string; station
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {tickets.map((ticket) => {
-            const wait = oldestWait(ticket.lines, now);
+            const live = activeLines(ticket.lines);
+            const wait = live.length > 0 ? oldestWait(live, now) : 0;
             const focus = primaryLine(ticket.lines);
-            const late = waitIsLate(wait);
+            const late = live.length > 0 && waitIsLate(wait);
             return (
               <article
                 key={ticket.tableId}
@@ -105,37 +166,69 @@ export function StationView({ sessionId, station }: { sessionId: string; station
               >
                 <header className="flex items-center justify-between gap-2">
                   <h3 className="font-heading text-xl font-bold text-white">{ticket.tableLabel}</h3>
-                  <span
-                    className={cn(
-                      'rounded-full px-2.5 py-1 font-heading text-base font-bold',
-                      late ? 'bg-[#4a1824] text-[#ff8aa0]' : 'bg-[#3a3018] text-[#e2bd7a]',
-                    )}
-                  >
-                    {formatWaitClock(wait)}
-                  </span>
+                  {live.length > 0 && (
+                    <span
+                      className={cn(
+                        'rounded-full px-2.5 py-1 font-heading text-base font-bold',
+                        late ? 'bg-[#4a1824] text-[#ff8aa0]' : 'bg-[#3a3018] text-[#e2bd7a]',
+                      )}
+                    >
+                      {formatWaitClock(wait)}
+                    </span>
+                  )}
                 </header>
                 <ul className="grid flex-1 gap-2">
-                  {ticket.lines.map((l) => (
-                    <li
-                      key={l.id}
-                      data-testid="comandero-station-line"
-                      className="rounded-xl bg-[#2b2e40] p-3 text-sm"
-                    >
-                      <span className="block font-medium text-white">{l.name}</span>
-                      <span className="mt-1 block text-xs text-[#b8bdd4]">
-                        {[l.note, tStatus(l.status)].filter(Boolean).join(' · ')}
-                      </span>
-                    </li>
-                  ))}
+                  {ticket.lines.map((l) => {
+                    const voided = l.status === 'anulado';
+                    const checked = selected.has(l.id);
+                    return (
+                      <li
+                        key={l.id}
+                        data-testid="comandero-station-line"
+                        data-status={l.status}
+                        className={cn(
+                          'flex items-start gap-3 rounded-xl bg-[#2b2e40] p-3 text-sm',
+                          checked && 'ring-2 ring-[#e2bd7a]/60',
+                          voided && 'opacity-80 ring-1 ring-[#ff8aa0]/40',
+                        )}
+                      >
+                        {!voided && (
+                          <input
+                            type="checkbox"
+                            className="mt-1 size-5 shrink-0 accent-[#e2bd7a]"
+                            data-testid="comandero-station-line-select"
+                            checked={checked}
+                            aria-label={t('station.selectLine', { name: l.name })}
+                            onChange={() => toggle(l.id)}
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <span className="block font-medium text-white">{l.name}</span>
+                          <span
+                            className={cn(
+                              'mt-1 block text-xs',
+                              voided ? 'font-semibold text-[#ff8aa0]' : 'text-[#b8bdd4]',
+                            )}
+                          >
+                            {voided
+                              ? [tStatus('anulado'), l.void_reason].filter(Boolean).join(' · ')
+                              : [l.note, tStatus(l.status)].filter(Boolean).join(' · ')}
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
-                <Button
-                  className="min-h-12 w-full rounded-xl bg-[#e2bd7a] text-[#1a1408] hover:bg-[#d4ad68]"
-                  data-testid="comandero-advance-line"
-                  disabled={pending === focus.id}
-                  onClick={() => void onAdvance(focus.id)}
-                >
-                  {t(`station.${nextActionKey(focus.status)}`)}
-                </Button>
+                {focus && (
+                  <Button
+                    className="min-h-12 w-full rounded-xl bg-[#e2bd7a] text-[#1a1408] hover:bg-[#d4ad68]"
+                    data-testid="comandero-advance-line"
+                    disabled={pending}
+                    onClick={() => void onAdvanceOne(focus.id)}
+                  >
+                    {t(`station.${nextActionKey(focus.status)}`)}
+                  </Button>
+                )}
               </article>
             );
           })}

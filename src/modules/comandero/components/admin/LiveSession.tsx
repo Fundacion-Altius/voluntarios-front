@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { FloorState } from '@/modules/comandero/types';
+import type { FloorState, OrderLine } from '@/modules/comandero/types';
 import { FloorGrid } from './FloorGrid';
 
 /** A running service: add tables, watch the live floor, close the service. */
@@ -15,11 +15,13 @@ export function LiveSession({
   busy,
   onAddTable,
   onClose,
+  onVoidLine,
 }: {
   floor: FloorState | null;
   busy: boolean;
   onAddTable: (label: string) => Promise<void>;
   onClose: () => void;
+  onVoidLine?: (line: OrderLine, reason: string) => Promise<void>;
 }) {
   const t = useTranslations('comandero.admin.session');
   const [tableLabel, setTableLabel] = useState('');
@@ -69,7 +71,7 @@ export function LiveSession({
           {t('tableButton')}
         </Button>
       </div>
-      <FloorGrid floor={floor} />
+      <FloorGrid floor={floor} onVoidLine={onVoidLine ? (line, reason) => void onVoidLine(line, reason) : undefined} />
     </div>
   );
 }

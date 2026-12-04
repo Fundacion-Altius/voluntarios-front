@@ -2718,7 +2718,10 @@
           "en_preparacion": "Marca com a llest"
         },
         "advance": "Avança",
-        "liveHint": "Cua en viu"
+        "liveHint": "Cua en viu",
+        "selected": "{n} seleccionades",
+        "advanceSelected": "Avançar {n}",
+        "selectLine": "Seleccionar {name}"
       },
       "waiter": {
         "loading": "Carregant sala…",
@@ -2730,6 +2733,11 @@
         "pickPlaceholder": "Afegeix de la carta…",
         "option": "{name} · {station} · {price}",
         "notePlaceholder": "Nota opcional (p. ex. sense gluten)",
+        "confirmLine": "Confirma",
+        "cancelDraft": "Cancel·la",
+        "voidLine": "Anul·la",
+        "voidReasonPrompt": "Motiu de l'anul·lació",
+        "voidReasonLabel": "Anul·lat · {reason}",
         "add": "Afegeix",
         "closeBill": "Tanca el compte",
         "noTables": "El docent encara no ha afegit taules a aquesta sessió.",
@@ -2748,10 +2756,12 @@
       }
     },
     "status": {
+      "borrador": "Esborrany",
       "pedido": "Comanda",
       "en_preparacion": "En preparació",
       "listo": "Llest",
-      "servido": "Servit"
+      "servido": "Servit",
+      "anulado": "Anul·lat"
     },
     "admin": {
       "title": "Comandero",
@@ -2799,13 +2809,28 @@
         "liveTitle": "Sala en viu",
         "liveHint": "Mira el plànol i tanca el servei quan toqui.",
         "alreadyOpen": "Ja hi ha un servei obert: ves a Sala en viu.",
-        "newAfterClose": "Obrir un altre servei"
+        "newAfterClose": "Obrir un altre servei",
+        "resumeTitle": "Serveis en curs",
+        "resume": "Continuar",
+        "current": "Servei actual: {label}"
       },
       "summary": {
         "title": "Resum de la sessió",
         "waiting": "Línies en espera en tancar: {n}",
         "served": "Ítems servits: {n}",
-        "phases": "Temps mitjà per fase (s): comanda {pedido} · preparació {preparacion} · llest {listo}"
+        "phases": "Temps mitjà per fase (s): comanda {pedido} · preparació {preparacion} · llest {listo}",
+        "role": {
+          "cocina": "Cuina",
+          "barra": "Barra",
+          "camarero": "Cambrer"
+        },
+        "stationReady": "Llestos: {n}",
+        "stationServed": "Servits: {n}",
+        "stationPrep": "Prep. mitjana: {s} s",
+        "ordersClosed": "Comptes tancats: {n}",
+        "linesServed": "Línies servides: {n}",
+        "recaudacion": "Recaptació (simulada): {amount}",
+        "recaudacionHint": "Simulació d’aula — no hi ha cobrament real."
       },
       "steps": {
         "aria": "Flux de l’aula",

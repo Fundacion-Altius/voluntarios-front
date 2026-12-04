@@ -2718,7 +2718,10 @@
           "en_preparacion": "Marcar listo"
         },
         "advance": "Avanzar",
-        "liveHint": "Cola en vivo"
+        "liveHint": "Cola en vivo",
+        "selected": "{n} seleccionadas",
+        "advanceSelected": "Avanzar {n}",
+        "selectLine": "Seleccionar {name}"
       },
       "waiter": {
         "loading": "Cargando sala…",
@@ -2730,6 +2733,11 @@
         "pickPlaceholder": "Añadir de la carta…",
         "option": "{name} · {station} · {price}",
         "notePlaceholder": "Nota opcional (p. ej. sin gluten)",
+        "confirmLine": "Confirmar",
+        "cancelDraft": "Cancelar",
+        "voidLine": "Anular",
+        "voidReasonPrompt": "Motivo de la anulación",
+        "voidReasonLabel": "Anulado · {reason}",
         "add": "Añadir",
         "closeBill": "Cerrar cuenta",
         "noTables": "El docente aún no ha añadido mesas a esta sesión.",
@@ -2748,10 +2756,12 @@
       }
     },
     "status": {
+      "borrador": "Borrador",
       "pedido": "Pedido",
       "en_preparacion": "En preparación",
       "listo": "Listo",
-      "servido": "Servido"
+      "servido": "Servido",
+      "anulado": "Anulado"
     },
     "admin": {
       "title": "Comandero",
@@ -2799,13 +2809,28 @@
         "liveTitle": "Sala en vivo",
         "liveHint": "Mira el plano y cierra el servicio cuando toque.",
         "alreadyOpen": "Ya hay un servicio abierto: ve a Sala en vivo.",
-        "newAfterClose": "Abrir otro servicio"
+        "newAfterClose": "Abrir otro servicio",
+        "resumeTitle": "Servicios en curso",
+        "resume": "Continuar",
+        "current": "Servicio actual: {label}"
       },
       "summary": {
         "title": "Resumen de la sesión",
         "waiting": "Líneas en espera al cerrar: {n}",
         "served": "Ítems servidos: {n}",
-        "phases": "Tiempo medio por fase (s): pedido {pedido} · preparación {preparacion} · listo {listo}"
+        "phases": "Tiempo medio por fase (s): pedido {pedido} · preparación {preparacion} · listo {listo}",
+        "role": {
+          "cocina": "Cocina",
+          "barra": "Barra",
+          "camarero": "Camarero"
+        },
+        "stationReady": "Listos: {n}",
+        "stationServed": "Servidos: {n}",
+        "stationPrep": "Prep. media: {s} s",
+        "ordersClosed": "Cuentas cerradas: {n}",
+        "linesServed": "Líneas servidas: {n}",
+        "recaudacion": "Recaudación (simulada): {amount}",
+        "recaudacionHint": "Simulación de aula — no hay cobro real."
       },
       "steps": {
         "aria": "Flujo del aula",

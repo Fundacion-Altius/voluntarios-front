@@ -46,10 +46,21 @@ export const comanderoApi = {
   openOrder: (tableId: string) => apiClient.post<Order>(base(`/tables/${tableId}/order`), {}),
   addLine: (orderId: string, input: { snapshot_item_id: string; note?: string | null }) =>
     apiClient.post<OrderLine>(base(`/orders/${orderId}/lines`), input),
+  confirmLine: (lineId: string) => apiClient.post<OrderLine>(base(`/lines/${lineId}/confirm`), {}),
+  cancelDraftLine: (lineId: string) => apiClient.delete<{ ok: true }>(base(`/lines/${lineId}`)),
+  voidLine: (lineId: string, reason: string) =>
+    apiClient.post<OrderLine>(base(`/lines/${lineId}/void`), { reason }),
   closeBill: (orderId: string) => apiClient.post<Order>(base(`/orders/${orderId}/close`), {}),
   advanceLine: (lineId: string) => apiClient.post<OrderLine>(base(`/lines/${lineId}/advance`), {}),
   serveLine: (lineId: string) => apiClient.post<OrderLine>(base(`/lines/${lineId}/serve`), {}),
 };
 
 export type { Result };
-export const LINE_STATUS_ORDER: LineStatus[] = ['pedido', 'en_preparacion', 'listo', 'servido'];
+export const LINE_STATUS_ORDER: LineStatus[] = [
+  'borrador',
+  'pedido',
+  'en_preparacion',
+  'listo',
+  'servido',
+  'anulado',
+];

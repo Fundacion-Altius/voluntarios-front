@@ -2718,7 +2718,10 @@
           "en_preparacion": "Mark ready"
         },
         "advance": "Advance",
-        "liveHint": "Live queue"
+        "liveHint": "Live queue",
+        "selected": "{n} selected",
+        "advanceSelected": "Advance {n}",
+        "selectLine": "Select {name}"
       },
       "waiter": {
         "loading": "Loading floor…",
@@ -2730,6 +2733,11 @@
         "pickPlaceholder": "Add from the menu…",
         "option": "{name} · {station} · {price}",
         "notePlaceholder": "Optional note (e.g. gluten-free)",
+        "confirmLine": "Confirm",
+        "cancelDraft": "Cancel",
+        "voidLine": "Void",
+        "voidReasonPrompt": "Reason for voiding",
+        "voidReasonLabel": "Voided · {reason}",
         "add": "Add",
         "closeBill": "Close bill",
         "noTables": "The teacher hasn't added tables to this session yet.",
@@ -2748,10 +2756,12 @@
       }
     },
     "status": {
+      "borrador": "Draft",
       "pedido": "Ordered",
       "en_preparacion": "Preparing",
       "listo": "Ready",
-      "servido": "Served"
+      "servido": "Served",
+      "anulado": "Voided"
     },
     "admin": {
       "title": "Comandero",
@@ -2799,13 +2809,28 @@
         "liveTitle": "Live floor",
         "liveHint": "Watch the floor and close the service when ready.",
         "alreadyOpen": "A service is already open — go to Live floor.",
-        "newAfterClose": "Open another service"
+        "newAfterClose": "Open another service",
+        "resumeTitle": "Services in progress",
+        "resume": "Resume",
+        "current": "Current service: {label}"
       },
       "summary": {
         "title": "Session summary",
         "waiting": "Lines still waiting at close: {n}",
         "served": "Items served: {n}",
-        "phases": "Average time per phase (s): ordered {pedido} · preparing {preparacion} · ready {listo}"
+        "phases": "Average time per phase (s): ordered {pedido} · preparing {preparacion} · ready {listo}",
+        "role": {
+          "cocina": "Kitchen",
+          "barra": "Bar",
+          "camarero": "Waiter"
+        },
+        "stationReady": "Ready: {n}",
+        "stationServed": "Served: {n}",
+        "stationPrep": "Avg prep: {s} s",
+        "ordersClosed": "Bills closed: {n}",
+        "linesServed": "Lines served: {n}",
+        "recaudacion": "Takings (simulated): {amount}",
+        "recaudacionHint": "Classroom simulation — no real payment."
       },
       "steps": {
         "aria": "Classroom flow",

@@ -368,7 +368,28 @@ async function waiterAddLine(page: Page, itemName: string, note: string) {
   if ((await tile().count()) === 0) {
     await page.getByRole('tab', { name: /platos|dishes|plats/i }).click();
   }
+  const draftsBefore = await page.getByTestId('comandero-draft-line').count();
   await tile().click();
+  // Lines stay draft until confirmed — only then do they reach cocina/barra.
+  const draft = page.getByTestId('comandero-draft-line').nth(draftsBefore);
+  await expect(draft).toBeVisible({ timeout: 8000 });
+  await draft.getByTestId('comandero-confirm-line').click();
+  await expect(page.getByTestId('comandero-draft-line')).toHaveCount(draftsBefore, { timeout: 8000 });
+}
+
+async function waiterAddDraft(page: Page, itemName: string, note = '') {
+  await openWaiterSheet(page);
+  if (note) await page.getByTestId('comandero-line-note').fill(note);
+  const tile = () => page.getByTestId('comandero-menu-tile').filter({ hasText: itemName });
+  if ((await tile().count()) === 0) {
+    await page.getByRole('tab', { name: /bebidas|drinks|begudes/i }).click();
+  }
+  if ((await tile().count()) === 0) {
+    await page.getByRole('tab', { name: /platos|dishes|plats/i }).click();
+  }
+  const draftsBefore = await page.getByTestId('comandero-draft-line').count();
+  await tile().click();
+  await expect(page.getByTestId('comandero-draft-line').nth(draftsBefore)).toBeVisible({ timeout: 8000 });
 }
 
 // ---------------------------------------------------------------------------
@@ -699,6 +720,13 @@ test.describe('Comandero redesign: primary course', () => {
           data: { snapshot_item_id: snapId },
         });
         if (!lineRes.ok()) throw new Error(`add line failed status=${lineRes.status()} snap=${snapId}`);
+        const line = await lineRes.json();
+        const confirmRes = await request.fetch(`${api}/lines/${line.id}/confirm`, {
+          method: 'POST',
+          headers,
+          data: {},
+        });
+        if (!confirmRes.ok()) throw new Error(`confirm line failed status=${confirmRes.status()} id=${line.id}`);
       }
 
       // Force one floor tick (testid is instant to probe); else wait one poll interval max.
@@ -955,11 +983,13 @@ test.describe('Comandero 10.2 audit flows', () => {
           data: {},
         })
       ).json();
-      await request.fetch(`${api}/orders/${order.id}/lines`, {
+      const draftRes = await request.fetch(`${api}/orders/${order.id}/lines`, {
         method: 'POST',
         headers,
         data: { snapshot_item_id: snapPlato.id },
       });
+      const draft = await draftRes.json();
+      await request.fetch(`${api}/lines/${draft.id}/confirm`, { method: 'POST', headers, data: {} });
 
       if ((await page.getByTestId('comandero-floor-refresh').count()) > 0) {
         await page.getByTestId('comandero-floor-refresh').click();
@@ -978,6 +1008,174 @@ test.describe('Comandero 10.2 audit flows', () => {
       } catch {
         /* browser may already be closed */
       }
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Carlos 10.2 product asks (multi-select, docente re-entry, end report)
+// ---------------------------------------------------------------------------
+
+test.describe('Comandero 10.2 product asks', () => {
+  test.describe.configure({ timeout: 120000 });
+
+  test('QA camarero borrador confirma o cancela por linea', async ({ page, request }) => {
+    const seed = await seedSession(request, `dr-${Date.now()}`);
+    try {
+      await openPortal(page, seed.sessionLabel, 'camarero');
+      await waiterAddDraft(page, seed.platoName, 'sin gluten');
+      await expect(page.getByTestId('comandero-draft-line')).toHaveCount(1);
+      await dismissWaiterSheet(page);
+
+      // Draft must not appear in cocina until confirmed.
+      await page.getByTestId('comandero-tab-cocina').click();
+      await expect(page.getByTestId('comandero-station-cocina').getByTestId('comandero-station-line')).toHaveCount(0);
+
+      await page.getByTestId('comandero-tab-camarero').click();
+      await openWaiterSheet(page);
+      await page.getByTestId('comandero-cancel-draft').click();
+      await expect(page.getByTestId('comandero-draft-line')).toHaveCount(0, { timeout: 8000 });
+
+      await waiterAddDraft(page, seed.platoName);
+      await page.getByTestId('comandero-confirm-line').click();
+      await expect(page.getByTestId('comandero-draft-line')).toHaveCount(0, { timeout: 8000 });
+      await dismissWaiterSheet(page);
+
+      await page.getByTestId('comandero-tab-cocina').click();
+      await expect(page.getByTestId('comandero-station-cocina').getByTestId('comandero-station-line')).toHaveCount(1, {
+        timeout: 8000,
+      });
+    } finally {
+      await cleanupSeed(request, seed);
+    }
+  });
+
+  test('QA camarero anula pedido con motivo y estacion ve anulado', async ({ page, request }) => {
+    const seed = await seedSession(request, `vd-${Date.now()}`);
+    try {
+      await openPortal(page, seed.sessionLabel, 'camarero');
+      await waiterAddLine(page, seed.platoName, '');
+      page.once('dialog', async (dialog) => {
+        await dialog.accept('cliente cambió de opinión');
+      });
+      await page.getByTestId('comandero-void-line').click();
+      await expect(page.getByTestId('comandero-void-reason')).toContainText(/cliente cambió/i, { timeout: 8000 });
+      await dismissWaiterSheet(page);
+
+      await page.getByTestId('comandero-tab-cocina').click();
+      const voided = page.getByTestId('comandero-station-cocina').getByTestId('comandero-station-line');
+      await expect(voided).toHaveCount(1, { timeout: 8000 });
+      await expect(voided.first()).toHaveAttribute('data-status', 'anulado');
+      await expect(voided.first()).toContainText(/anulado|voided|anul/i);
+    } finally {
+      await cleanupSeed(request, seed);
+    }
+  });
+
+  test('QA estacion multi-select avanza varias lineas a la vez', async ({ page, request }) => {
+    const seed = await seedSession(request, `ms-${Date.now()}`);
+    try {
+      await openPortal(page, seed.sessionLabel, 'camarero');
+      await waiterAddLine(page, seed.platoName, '');
+      // Second plato via another order line on same table (same seed plato again).
+      await waiterAddLine(page, seed.platoName, '');
+      await dismissWaiterSheet(page);
+
+      await page.getByTestId('comandero-tab-cocina').click();
+      const cocina = page.getByTestId('comandero-station-cocina');
+      await expect(cocina.getByTestId('comandero-station-line')).toHaveCount(2, { timeout: 8000 });
+
+      const checks = cocina.getByTestId('comandero-station-line-select');
+      await checks.nth(0).check();
+      await checks.nth(1).check();
+      await cocina.getByTestId('comandero-advance-selected').click();
+      await expect(cocina.getByText(/En preparaci/i).first()).toBeVisible({ timeout: 8000 });
+
+      // Both still selected-or refreshed; advance again to listo (bulk).
+      const checks2 = cocina.getByTestId('comandero-station-line-select');
+      if ((await checks2.count()) >= 2) {
+        await checks2.nth(0).check();
+        await checks2.nth(1).check();
+        await cocina.getByTestId('comandero-advance-selected').click();
+      }
+      await expect(cocina.getByTestId('comandero-station-line')).toHaveCount(0, { timeout: 8000 });
+    } finally {
+      await cleanupSeed(request, seed);
+    }
+  });
+
+  test('QA docente puede reentrar al servicio en curso', async ({ page, request }) => {
+    const seed = await seedSession(request, `re-${Date.now()}`, true);
+    try {
+      // Fresh login as docente — sessionId is not in React state; must resume from open list.
+      await openAdmin(page);
+      const current = page.getByTestId('comandero-session-current');
+      // Wait for bootstrap: either auto-resumed (single open) or the resume list.
+      await expect(current.or(page.getByTestId('comandero-session-resume-list'))).toBeVisible({ timeout: 15000 });
+      if (await page.getByTestId('comandero-session-resume-list').isVisible().catch(() => false)) {
+        await page
+          .getByTestId('comandero-session-resume-list')
+          .locator('li')
+          .filter({ hasText: seed.sessionLabel })
+          .getByTestId('comandero-session-resume')
+          .click();
+      }
+      await expect(page.getByTestId('comandero-session-close')).toBeVisible({ timeout: 10000 });
+      await expect(page.getByTestId('comandero-session-current')).toContainText(seed.sessionLabel);
+      await expect(page.getByTestId('comandero-floor-table').first()).toBeVisible({ timeout: 10000 });
+    } finally {
+      await cleanupSeed(request, seed);
+    }
+  });
+
+  test('QA informe final con roles tiempos y recaudacion', async ({ page, request }) => {
+    const seed = await seedSession(request, `rp-${Date.now()}`, true);
+    try {
+      await openPortal(page, seed.sessionLabel, 'camarero');
+      await waiterAddLine(page, seed.platoName, '');
+      await waiterAddLine(page, seed.bebidaName, '');
+      await dismissWaiterSheet(page);
+
+      await page.getByTestId('comandero-tab-cocina').click();
+      const cocina = page.getByTestId('comandero-station-cocina');
+      await cocina.getByTestId('comandero-advance-line').first().click();
+      await cocina.getByTestId('comandero-advance-line').first().click();
+
+      await page.getByTestId('comandero-tab-barra').click();
+      const barra = page.getByTestId('comandero-station-barra');
+      await barra.getByTestId('comandero-advance-line').first().click();
+      await barra.getByTestId('comandero-advance-line').first().click();
+
+      await page.getByTestId('comandero-tab-camarero').click();
+      await openWaiterSheet(page);
+      await page.getByTestId('comandero-serve-line').first().click();
+      await page.getByTestId('comandero-serve-line').first().click();
+      await page.getByTestId('comandero-close-bill').first().click();
+      await expect(page.getByText('Libre').first()).toBeVisible({ timeout: 8000 });
+
+      await openAdmin(page);
+      await expect(
+        page.getByTestId('comandero-session-current').or(page.getByTestId('comandero-session-resume-list')),
+      ).toBeVisible({ timeout: 15000 });
+      if (await page.getByTestId('comandero-session-resume-list').isVisible().catch(() => false)) {
+        await page
+          .getByTestId('comandero-session-resume-list')
+          .locator('li')
+          .filter({ hasText: seed.sessionLabel })
+          .getByTestId('comandero-session-resume')
+          .click();
+      }
+      await expect(page.getByTestId('comandero-session-close')).toBeVisible({ timeout: 10000 });
+      await page.getByTestId('comandero-session-close').click();
+      const summary = page.getByTestId('comandero-session-summary');
+      await expect(summary).toBeVisible({ timeout: 8000 });
+      await expect(summary.getByTestId('comandero-summary-recaudacion')).toBeVisible();
+      await expect(summary.getByTestId('comandero-summary-cocina')).toBeVisible();
+      await expect(summary.getByTestId('comandero-summary-barra')).toBeVisible();
+      await expect(summary.getByTestId('comandero-summary-camarero')).toBeVisible();
+      await expect(summary.getByTestId('comandero-summary-recaudacion')).toContainText(/8[,.]50|€/);
+    } finally {
+      await cleanupSeed(request, seed);
     }
   });
 });

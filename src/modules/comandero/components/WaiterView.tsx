@@ -8,25 +8,19 @@ import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { comanderoApi } from '@/modules/comandero/api';
-import { floorTone, readyLines, unservedLines } from '@/modules/comandero/floorStatus';
+import {
+  canDocenteVoid,
+  canWaiterVoid,
+  draftLines,
+  floorTone,
+  readyLines,
+  unservedLines,
+} from '@/modules/comandero/floorStatus';
+import { FLOOR_TONE_CLASS, FLOOR_TONE_HINT, FLOOR_TONE_TITLE, LINE_STATUS_PILL } from '@/modules/comandero/floorToneStyles';
 import { formatMoney } from '@/modules/comandero/money';
 import type { FloorTable, OrderLine, SessionMenuItem } from '@/modules/comandero/types';
 import { useComanderoFloor, useComanderoSnapshot } from '@/modules/comandero/useComandero';
 import { cn } from '@/lib/utils';
-
-const TONE_CLASS = {
-  libre: 'border-dashed border-muted-foreground/40 bg-card',
-  pedido: 'border-primary bg-primary/10',
-  cocina: 'border-primary bg-[#ecebf8]',
-  listo: 'border-[#a87b22] bg-gradient-to-br from-[#fff8e8] to-[#ffe8b8] shadow-[0_0_0_3px_rgba(168,123,34,0.2)]',
-} as const;
-
-const STATUS_PILL: Record<string, string> = {
-  pedido: 'bg-[#e8eefc] text-primary',
-  en_preparacion: 'bg-[#efe8ff] text-[#5b3aa8]',
-  listo: 'bg-[#fff1cc] text-[#a87b22]',
-  servido: 'bg-emerald-100 text-emerald-800',
-};
 
 function tableHint(entry: FloorTable, t: ReturnType<typeof useTranslations>, tStatus: ReturnType<typeof useTranslations>): string {
   const tone = floorTone(entry);
@@ -41,7 +35,7 @@ function tableHint(entry: FloorTable, t: ReturnType<typeof useTranslations>, tSt
   return first ? tStatus(first.status) : t('waiter.open');
 }
 
-export function WaiterView({ sessionId }: { sessionId: string }) {
+export function WaiterView({ sessionId, isDocente = false }: { sessionId: string; isDocente?: boolean }) {
   const locale = useLocale();
   const t = useTranslations('comandero.portal');
   const tStatus = useTranslations('comandero.status');
@@ -90,7 +84,10 @@ export function WaiterView({ sessionId }: { sessionId: string }) {
 
   const ready = selected ? readyLines(selected.lines) : [];
   const nextServe = ready[0] ?? null;
-  const canClose = selected?.open_order ? unservedLines(selected.lines).length === 0 && selected.lines.length > 0 : false;
+  const drafts = selected ? draftLines(selected.lines) : [];
+  const canClose = selected?.open_order
+    ? drafts.length === 0 && unservedLines(selected.lines).length === 0 && selected.lines.length > 0
+    : false;
   const platos = snapshot.filter((i) => i.category === 'plato');
   const bebidas = snapshot.filter((i) => i.category === 'bebida');
 
@@ -104,7 +101,11 @@ export function WaiterView({ sessionId }: { sessionId: string }) {
             <div
               key={entry.table.id}
               data-testid="comandero-waiter-table"
-              className={cn('flex min-h-[8.25rem] flex-col rounded-[1.125rem] border-2 p-3.5 text-left shadow-sm', TONE_CLASS[tone])}
+              className={cn(
+                'flex min-h-[8.25rem] flex-col rounded-[1.125rem] border-2 p-3.5 text-left shadow-sm',
+                FLOOR_TONE_CLASS[tone],
+              )}
+              data-tone={tone}
             >
               <button
                 type="button"
@@ -112,18 +113,11 @@ export function WaiterView({ sessionId }: { sessionId: string }) {
                 onClick={() => void openTable(entry)}
                 data-testid={entry.open_order ? 'comandero-waiter-open-sheet' : undefined}
               >
-                <span className="font-heading text-xl font-bold text-foreground">{entry.table.label}</span>
-                <span
-                  className={cn(
-                    'mt-1 text-xs font-semibold',
-                    tone === 'listo' && 'text-[#a87b22]',
-                    (tone === 'cocina' || tone === 'pedido') && 'text-primary',
-                    tone === 'libre' && 'text-muted-foreground',
-                  )}
-                >
+                <span className={cn('font-heading text-xl font-bold', FLOOR_TONE_TITLE[tone])}>{entry.table.label}</span>
+                <span className={cn('mt-1 text-xs font-semibold', FLOOR_TONE_HINT[tone])}>
                   {tableHint(entry, t, tStatus)}
                 </span>
-                <span className="mt-auto pt-3 font-heading text-xl font-bold text-foreground">
+                <span className={cn('mt-auto pt-3 font-heading text-xl font-bold', FLOOR_TONE_TITLE[tone])}>
                   {entry.open_order ? euros(entry.open_order.subtotal_cents) : '—'}
                 </span>
               </button>
@@ -174,7 +168,11 @@ export function WaiterView({ sessionId }: { sessionId: string }) {
               euros={euros}
               t={t}
               tStatus={tStatus}
+              isDocente={isDocente}
               onServe={(line) => void run(line.id, () => comanderoApi.serveLine(line.id))}
+              onConfirm={(line) => void run(`confirm-${line.id}`, () => comanderoApi.confirmLine(line.id))}
+              onCancelDraft={(line) => void run(`cancel-${line.id}`, () => comanderoApi.cancelDraftLine(line.id))}
+              onVoid={(line, reason) => void run(`void-${line.id}`, () => comanderoApi.voidLine(line.id, reason))}
               onAdd={async (item) => {
                 const orderId = selected.open_order!.id;
                 await run(orderId, async () => {
@@ -215,7 +213,11 @@ function TableSheet({
   euros,
   t,
   tStatus,
+  isDocente,
   onServe,
+  onConfirm,
+  onCancelDraft,
+  onVoid,
   onAdd,
   onCloseBill,
 }: {
@@ -232,12 +234,24 @@ function TableSheet({
   euros: (cents: number) => string;
   t: ReturnType<typeof useTranslations>;
   tStatus: ReturnType<typeof useTranslations>;
+  isDocente: boolean;
   onServe: (line: OrderLine) => void;
+  onConfirm: (line: OrderLine) => void;
+  onCancelDraft: (line: OrderLine) => void;
+  onVoid: (line: OrderLine, reason: string) => void;
   onAdd: (item: SessionMenuItem) => void;
   onCloseBill: () => void;
 }) {
   const items = menuTab === 'plato' ? platos : bebidas;
   const order = entry.open_order!;
+
+  const askVoid = (line: OrderLine) => {
+    const reason = window.prompt(t('waiter.voidReasonPrompt'));
+    if (reason == null) return;
+    const trimmed = reason.trim();
+    if (!trimmed) return;
+    onVoid(line, trimmed);
+  };
 
   return (
     <div className="space-y-4 pb-6" data-testid="comandero-waiter-sheet-body">
@@ -257,15 +271,61 @@ function TableSheet({
 
       <ul className="grid gap-2">
         {entry.lines.map((l) => (
-          <li key={l.id} className="flex items-center justify-between gap-2 rounded-xl bg-muted/60 px-3 py-2.5 text-sm">
-            <span className="min-w-0 truncate">
-              <span className="font-semibold">{l.name}</span>
-              {l.note && <span className="text-muted-foreground"> · {l.note}</span>}
-              <span className="ml-2 text-muted-foreground">{euros(l.price_cents)}</span>
-            </span>
-            <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold', STATUS_PILL[l.status])}>
-              {l.status === 'en_preparacion' ? t('waiter.prepShort') : tStatus(l.status)}
-            </span>
+          <li
+            key={l.id}
+            data-testid={l.status === 'borrador' ? 'comandero-draft-line' : 'comandero-order-line'}
+            className="flex flex-col gap-2 rounded-xl bg-muted/60 px-3 py-2.5 text-sm"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate">
+                <span className="font-semibold">{l.name}</span>
+                {l.note && <span className="text-muted-foreground"> · {l.note}</span>}
+                <span className="ml-2 text-muted-foreground">{euros(l.price_cents)}</span>
+              </span>
+              <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold', LINE_STATUS_PILL[l.status])}>
+                {l.status === 'en_preparacion' ? t('waiter.prepShort') : tStatus(l.status)}
+              </span>
+            </div>
+            {l.status === 'borrador' && (
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  className="min-h-10 flex-1 rounded-lg"
+                  data-testid="comandero-confirm-line"
+                  disabled={pending === `confirm-${l.id}` || pending === `cancel-${l.id}`}
+                  onClick={() => onConfirm(l)}
+                >
+                  {t('waiter.confirmLine')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="min-h-10 flex-1 rounded-lg"
+                  data-testid="comandero-cancel-draft"
+                  disabled={pending === `confirm-${l.id}` || pending === `cancel-${l.id}`}
+                  onClick={() => onCancelDraft(l)}
+                >
+                  {t('waiter.cancelDraft')}
+                </Button>
+              </div>
+            )}
+            {l.status === 'anulado' && l.void_reason && (
+              <p className="text-xs text-rose-700 dark:text-[#ff8aa0]" data-testid="comandero-void-reason">
+                {t('waiter.voidReasonLabel', { reason: l.void_reason })}
+              </p>
+            )}
+            {(canWaiterVoid(l.status) || (isDocente && canDocenteVoid(l.status))) && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="min-h-10 w-full rounded-lg border-rose-300 text-rose-800 dark:border-[#ff8aa0]/40 dark:text-[#ff8aa0]"
+                data-testid="comandero-void-line"
+                disabled={pending === `void-${l.id}`}
+                onClick={() => askVoid(l)}
+              >
+                {t('waiter.voidLine')}
+              </Button>
+            )}
           </li>
         ))}
         {entry.lines.length === 0 && <li className="text-sm text-muted-foreground">{t('waiter.noLines')}</li>}
