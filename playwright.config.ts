@@ -79,6 +79,25 @@ export default defineConfig({
         },
       },
       testMatch: '**/36-comandero.spec.ts',
+      grepInvert: /10\.2-/,
+    },
+    {
+      // Human 10.2 audit recordings (Carlos) — one video per flow, always serial.
+      // Run: pnpm test:e2e:comandero-audit
+      name: 'comandero-audit',
+      fullyParallel: false,
+      workers: 1,
+      use: {
+        browserName: 'chromium',
+        video: 'on',
+        actionTimeout: 15000,
+        navigationTimeout: 60000,
+        launchOptions: {
+          args: [`--host-resolver-rules=${TENANT_HOST_RESOLVER}`],
+        },
+      },
+      testMatch: '**/36-comandero.spec.ts',
+      grep: /10\.2-/,
     },
     {
       name: 'real-api',
