@@ -2,14 +2,27 @@
 
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { FloorState, OrderLine } from '@/modules/comandero/types';
 import { FloorGrid } from './FloorGrid';
 
-/** A running service: add tables, watch the live floor, close the service. */
+const MAX_BATCH_TABLES = 24;
+
+/** Labels Mesa 1..N that are not already on the floor. */
+export function missingMesaLabels(existingLabels: string[], upTo: number): string[] {
+  const have = new Set(existingLabels);
+  const missing: string[] = [];
+  for (let i = 1; i <= upTo; i++) {
+    const label = `Mesa ${i}`;
+    if (!have.has(label)) missing.push(label);
+  }
+  return missing;
+}
+
+/** A running service: batch-create classroom mesas, watch the live floor, close. */
 export function LiveSession({
   floor,
   busy,
@@ -24,12 +37,32 @@ export function LiveSession({
   onVoidLine?: (line: OrderLine, reason: string) => Promise<void>;
 }) {
   const t = useTranslations('comandero.admin.session');
-  const [tableLabel, setTableLabel] = useState('');
-  const label = tableLabel.trim();
+  const [tableCount, setTableCount] = useState('6');
+  const [batchBusy, setBatchBusy] = useState(false);
 
-  const addTable = async () => {
-    await onAddTable(label);
-    setTableLabel('');
+  const existingLabels = useMemo(
+    () => (floor?.tables ?? []).map((entry) => entry.table.label),
+    [floor],
+  );
+
+  const n = (() => {
+    const parsed = Number.parseInt(tableCount, 10);
+    if (!Number.isFinite(parsed) || parsed < 1) return 0;
+    return Math.min(MAX_BATCH_TABLES, parsed);
+  })();
+
+  const toCreate = n > 0 ? missingMesaLabels(existingLabels, n) : [];
+
+  const createBatch = async () => {
+    if (toCreate.length === 0) return;
+    setBatchBusy(true);
+    try {
+      for (const label of toCreate) {
+        await onAddTable(label);
+      }
+    } finally {
+      setBatchBusy(false);
+    }
   };
 
   return (
@@ -49,26 +82,38 @@ export function LiveSession({
           data-testid="comandero-session-close"
           className="min-h-11 bg-destructive/15 text-destructive hover:bg-destructive/25"
           onClick={onClose}
-          disabled={busy}
+          disabled={busy || batchBusy}
         >
           {t('close')}
         </Button>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-end">
         <div className="flex-1">
-          <Label htmlFor="table-label">{t('addTable')}</Label>
+          <Label htmlFor="table-count">{t('batchTablesLabel')}</Label>
           <Input
-            id="table-label"
-            data-testid="comandero-table-label"
-            value={tableLabel}
-            onChange={(e) => setTableLabel(e.target.value)}
-            placeholder={t('tablePlaceholder')}
+            id="table-count"
+            type="number"
+            min={1}
+            max={MAX_BATCH_TABLES}
+            inputMode="numeric"
+            data-testid="comandero-table-count"
+            value={tableCount}
+            onChange={(e) => setTableCount(e.target.value)}
+            placeholder="6"
           />
+          <p className="mt-1 text-xs text-muted-foreground" data-testid="comandero-table-batch-hint">
+            {t('batchTablesHint', { n: n || 0, missing: toCreate.length })}
+          </p>
         </div>
-        <Button variant="outline" className="min-h-11" data-testid="comandero-table-add" onClick={addTable} disabled={!label}>
+        <Button
+          className="min-h-11"
+          data-testid="comandero-table-batch-add"
+          onClick={() => void createBatch()}
+          disabled={busy || batchBusy || toCreate.length === 0}
+        >
           <Plus className="mr-1 size-4" />
-          {t('tableButton')}
+          {t('batchTablesButton', { n: toCreate.length || n || 0 })}
         </Button>
       </div>
       <FloorGrid floor={floor} onVoidLine={onVoidLine ? (line, reason) => void onVoidLine(line, reason) : undefined} />

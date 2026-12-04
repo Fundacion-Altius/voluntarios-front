@@ -93,7 +93,6 @@ export function WaiterView({ sessionId, isDocente = false }: { sessionId: string
   }
 
   const ready = selected ? readyLines(selected.lines) : [];
-  const nextServe = ready[0] ?? null;
   const drafts = selected ? draftLines(selected.lines) : [];
   const canClose = selected?.open_order
     ? drafts.length === 0 && unservedLines(selected.lines).length === 0 && selected.lines.length > 0
@@ -172,7 +171,7 @@ export function WaiterView({ sessionId, isDocente = false }: { sessionId: string
               setMenuTab={setMenuTab}
               platos={platos}
               bebidas={bebidas}
-              nextServe={nextServe}
+              ready={ready}
               drafts={drafts}
               canClose={canClose}
               pending={pending}
@@ -180,7 +179,15 @@ export function WaiterView({ sessionId, isDocente = false }: { sessionId: string
               t={t}
               tStatus={tStatus}
               isDocente={isDocente}
-              onServe={(line) => void run(line.id, () => comanderoApi.serveLine(line.id))}
+              onServe={(lines) =>
+                void run('serve-lines', async () => {
+                  for (const line of lines) {
+                    const r = await comanderoApi.serveLine(line.id);
+                    if (!r.success) return r;
+                  }
+                  return { success: true };
+                })
+              }
               onSendDrafts={(lines) =>
                 void run('send-drafts', async () => {
                   for (const line of lines) {
@@ -228,7 +235,7 @@ function TableSheet({
   setMenuTab,
   platos,
   bebidas,
-  nextServe,
+  ready,
   drafts,
   canClose,
   pending,
@@ -250,7 +257,7 @@ function TableSheet({
   setMenuTab: (v: 'plato' | 'bebida') => void;
   platos: SessionMenuItem[];
   bebidas: SessionMenuItem[];
-  nextServe: OrderLine | null;
+  ready: OrderLine[];
   drafts: OrderLine[];
   canClose: boolean;
   pending: string | null;
@@ -258,7 +265,7 @@ function TableSheet({
   t: ReturnType<typeof useTranslations>;
   tStatus: ReturnType<typeof useTranslations>;
   isDocente: boolean;
-  onServe: (line: OrderLine) => void;
+  onServe: (lines: OrderLine[]) => void;
   onSendDrafts: (lines: OrderLine[]) => void;
   onRemoveDraft: (line: OrderLine) => void;
   onVoid: (line: OrderLine, reason: string) => void;
@@ -269,28 +276,56 @@ function TableSheet({
   const order = entry.open_order!;
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [selectedDraftIds, setSelectedDraftIds] = useState<Set<string>>(() => new Set());
+  const [selectedReadyIds, setSelectedReadyIds] = useState<Set<string>>(() => new Set());
   const knownDraftIds = useRef<Set<string>>(new Set());
+  const knownReadyIds = useRef<Set<string>>(new Set());
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // New drafts arrive selected; drop selection for lines that left the ticket.
+  // New drafts / listos arrive selected; drop selection for lines that left the ticket.
+  // Depend on id-set keys so floor poll array identity does not re-run and race setState.
+  const draftIdsKey = drafts
+    .map((d) => d.id)
+    .sort()
+    .join(',');
+  const readyIdsKey = ready
+    .map((l) => l.id)
+    .sort()
+    .join(',');
+
   useEffect(() => {
-    const liveIds = drafts.map((d) => d.id);
+    const liveIds = draftIdsKey ? draftIdsKey.split(',') : [];
     const live = new Set(liveIds);
+    const newcomers = liveIds.filter((id) => !knownDraftIds.current.has(id));
+    knownDraftIds.current = live;
     setSelectedDraftIds((prev) => {
       const next = new Set(Array.from(prev).filter((id) => live.has(id)));
-      for (const id of liveIds) {
-        if (!knownDraftIds.current.has(id)) next.add(id);
-      }
+      for (const id of newcomers) next.add(id);
       return next;
     });
-    knownDraftIds.current = live;
-  }, [drafts]);
+  }, [draftIdsKey]);
+
+  useEffect(() => {
+    const liveIds = readyIdsKey ? readyIdsKey.split(',') : [];
+    const live = new Set(liveIds);
+    const newcomers = liveIds.filter((id) => !knownReadyIds.current.has(id));
+    knownReadyIds.current = live;
+    setSelectedReadyIds((prev) => {
+      const next = new Set(Array.from(prev).filter((id) => live.has(id)));
+      for (const id of newcomers) next.add(id);
+      return next;
+    });
+  }, [readyIdsKey]);
 
   const selectedDrafts = useMemo(
     () => drafts.filter((d) => selectedDraftIds.has(d.id)),
     [drafts, selectedDraftIds],
   );
+  const selectedReady = useMemo(
+    () => ready.filter((l) => selectedReadyIds.has(l.id)),
+    [ready, selectedReadyIds],
+  );
   const allDraftsSelected = drafts.length > 0 && selectedDrafts.length === drafts.length;
+  const allReadySelected = ready.length > 0 && selectedReady.length === ready.length;
 
   const toggleDraft = (lineId: string) => {
     setSelectedDraftIds((prev) => {
@@ -301,7 +336,17 @@ function TableSheet({
     });
   };
 
+  const toggleReady = (lineId: string) => {
+    setSelectedReadyIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(lineId)) next.delete(lineId);
+      else next.add(lineId);
+      return next;
+    });
+  };
+
   const selectAllDrafts = () => setSelectedDraftIds(new Set(drafts.map((d) => d.id)));
+  const selectAllReady = () => setSelectedReadyIds(new Set(ready.map((l) => l.id)));
 
   const askVoid = (line: OrderLine) => {
     const reason = window.prompt(t('waiter.voidReasonPrompt'));
@@ -318,7 +363,7 @@ function TableSheet({
     }
   };
 
-  const batchBusy = pending === 'send-drafts';
+  const batchBusy = pending === 'send-drafts' || pending === 'serve-lines';
 
   return (
     <div className="flex min-h-0 flex-col" data-testid="comandero-waiter-sheet-body">
@@ -337,56 +382,86 @@ function TableSheet({
           </div>
         </SheetHeader>
 
-        {drafts.length > 0 && (
-          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span data-testid="comandero-draft-selected-count">
-              {t('waiter.draftSelected', { n: selectedDrafts.length })}
-            </span>
-            {!allDraftsSelected && (
-              <button
-                type="button"
-                className="font-semibold text-foreground underline-offset-2 hover:underline"
-                data-testid="comandero-select-all-drafts"
-                onClick={selectAllDrafts}
-              >
-                {t('waiter.selectAllDrafts')}
-              </button>
+        {(drafts.length > 0 || ready.length > 0) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            {drafts.length > 0 && (
+              <span data-testid="comandero-draft-selected-count">
+                {t('waiter.draftSelected', { n: selectedDrafts.length })}
+              </span>
             )}
+            {ready.length > 0 && (
+              <span data-testid="comandero-ready-selected-count">
+                {t('waiter.readySelected', { n: selectedReady.length })}
+              </span>
+            )}
+            <div className="ml-auto flex gap-3">
+              {drafts.length > 0 && !allDraftsSelected && (
+                <button
+                  type="button"
+                  className="font-semibold text-foreground underline-offset-2 hover:underline"
+                  data-testid="comandero-select-all-drafts"
+                  onClick={selectAllDrafts}
+                >
+                  {t('waiter.selectAllDrafts')}
+                </button>
+              )}
+              {ready.length > 0 && !allReadySelected && (
+                <button
+                  type="button"
+                  className="font-semibold text-foreground underline-offset-2 hover:underline"
+                  data-testid="comandero-select-all-ready"
+                  onClick={selectAllReady}
+                >
+                  {t('waiter.selectAllReady')}
+                </button>
+              )}
+            </div>
           </div>
         )}
 
         <ul className="grid gap-2">
           {entry.lines.map((l) => {
             const isDraft = l.status === 'borrador';
+            const isReady = l.status === 'listo';
             const isVoided = l.status === 'anulado';
             const voidable = canVoidLine(l.status, isDocente);
-            const checked = selectedDraftIds.has(l.id);
+            const selectable = isDraft || isReady;
+            const checked = isDraft ? selectedDraftIds.has(l.id) : isReady ? selectedReadyIds.has(l.id) : false;
             return (
               <li
                 key={l.id}
-                data-testid={isDraft ? 'comandero-draft-line' : 'comandero-order-line'}
+                data-testid={isDraft ? 'comandero-draft-line' : isReady ? 'comandero-ready-line' : 'comandero-order-line'}
                 data-status={l.status}
-                aria-selected={isDraft ? checked : undefined}
-                aria-label={isDraft ? t('waiter.selectDraft', { name: l.name }) : undefined}
+                aria-selected={selectable ? checked : undefined}
+                aria-label={
+                  isDraft
+                    ? t('waiter.selectDraft', { name: l.name })
+                    : isReady
+                      ? t('waiter.selectReady', { name: l.name })
+                      : undefined
+                }
                 className={cn(
                   'flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm',
                   isDraft && 'cursor-pointer border border-dashed border-border/80 bg-muted/40 text-muted-foreground',
-                  isDraft && checked && 'ring-2 ring-[#a87b22]/35',
-                  !isDraft && !isVoided && 'border border-transparent bg-card shadow-sm',
+                  isReady && 'cursor-pointer border border-[#e2bd7a]/50 bg-[#fff8e8]/80 dark:bg-[#3a3018]/40',
+                  selectable && checked && 'ring-2 ring-[#a87b22]/35',
+                  !isDraft && !isReady && !isVoided && 'border border-transparent bg-card shadow-sm',
                   isVoided && 'border border-transparent bg-muted/30 text-muted-foreground',
                 )}
                 onClick={() => {
-                  if (!isDraft || batchBusy) return;
-                  toggleDraft(l.id);
+                  if (batchBusy) return;
+                  if (isDraft) toggleDraft(l.id);
+                  else if (isReady) toggleReady(l.id);
                 }}
                 onKeyDown={(e) => {
-                  if (!isDraft || batchBusy) return;
+                  if (!selectable || batchBusy) return;
                   if (e.key === ' ' || e.key === 'Enter') {
                     e.preventDefault();
-                    toggleDraft(l.id);
+                    if (isDraft) toggleDraft(l.id);
+                    else toggleReady(l.id);
                   }
                 }}
-                tabIndex={isDraft ? 0 : undefined}
+                tabIndex={selectable ? 0 : undefined}
                 onContextMenu={(e) => {
                   if (!voidable) return;
                   e.preventDefault();
@@ -401,11 +476,11 @@ function TableSheet({
                 onTouchMove={clearLongPress}
                 onTouchCancel={clearLongPress}
               >
-                {isDraft && (
+                {selectable && (
                   <input
                     type="checkbox"
                     className="pointer-events-none size-5 shrink-0 accent-[#a87b22]"
-                    data-testid="comandero-draft-select"
+                    data-testid={isDraft ? 'comandero-draft-select' : 'comandero-ready-select'}
                     checked={checked}
                     readOnly
                     tabIndex={-1}
@@ -488,17 +563,6 @@ function TableSheet({
           {entry.lines.length === 0 && <li className="text-sm text-muted-foreground">{t('waiter.noLines')}</li>}
         </ul>
 
-        {nextServe && (
-          <Button
-            className="min-h-14 w-full rounded-xl bg-[#e2bd7a] text-[#1a1408] hover:bg-[#d4ad68]"
-            data-testid="comandero-serve-line"
-            disabled={pending === nextServe.id}
-            onClick={() => onServe(nextServe)}
-          >
-            {t('waiter.serveNamed', { name: nextServe.name })}
-          </Button>
-        )}
-
         <Tabs value={menuTab} onValueChange={(v) => setMenuTab(v as 'plato' | 'bebida')}>
           <TabsList className="grid h-auto w-full grid-cols-2 rounded-xl bg-muted p-1">
             <TabsTrigger value="plato" className="min-h-11 rounded-lg data-[state=active]:bg-card">
@@ -547,27 +611,49 @@ function TableSheet({
         </Button>
       </div>
 
-      {drafts.length > 0 && (
+      {(ready.length > 0 || drafts.length > 0) && (
         <div
-          className="sticky bottom-0 z-10 border-t border-border/80 bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80"
-          data-testid="comandero-draft-batch"
+          className="sticky bottom-0 z-10 space-y-2 border-t border-border/80 bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80"
+          data-testid="comandero-waiter-batch"
         >
-          <Button
-            className="relative min-h-12 w-full rounded-xl"
-            data-testid="comandero-send-drafts"
-            disabled={batchBusy || selectedDrafts.length === 0}
-            onClick={() => onSendDrafts(selectedDrafts)}
-          >
-            {allDraftsSelected || selectedDrafts.length === 0
-              ? t('waiter.sendDrafts')
-              : t('waiter.sendSelected', { n: selectedDrafts.length })}
-            <span
-              className="ml-2 inline-flex min-w-6 items-center justify-center rounded-full bg-background/20 px-1.5 text-xs font-bold"
-              data-testid="comandero-send-drafts-count"
+          {ready.length > 0 && (
+            <Button
+              className="relative min-h-12 w-full rounded-xl bg-[#e2bd7a] text-[#1a1408] hover:bg-[#d4ad68]"
+              data-testid="comandero-serve-line"
+              disabled={batchBusy || selectedReady.length === 0}
+              onClick={() => onServe(selectedReady)}
             >
-              {selectedDrafts.length || drafts.length}
-            </span>
-          </Button>
+              {allReadySelected || selectedReady.length === 0
+                ? t('waiter.serveReady')
+                : t('waiter.serveSelected', { n: selectedReady.length })}
+              <span
+                className="ml-2 inline-flex min-w-6 items-center justify-center rounded-full bg-[#1a1408]/15 px-1.5 text-xs font-bold"
+                data-testid="comandero-serve-count"
+              >
+                {selectedReady.length || ready.length}
+              </span>
+            </Button>
+          )}
+          {drafts.length > 0 && (
+            <div data-testid="comandero-draft-batch">
+              <Button
+                className="relative min-h-12 w-full rounded-xl"
+                data-testid="comandero-send-drafts"
+                disabled={batchBusy || selectedDrafts.length === 0}
+                onClick={() => onSendDrafts(selectedDrafts)}
+              >
+                {allDraftsSelected || selectedDrafts.length === 0
+                  ? t('waiter.sendDrafts')
+                  : t('waiter.sendSelected', { n: selectedDrafts.length })}
+                <span
+                  className="ml-2 inline-flex min-w-6 items-center justify-center rounded-full bg-background/20 px-1.5 text-xs font-bold"
+                  data-testid="comandero-send-drafts-count"
+                >
+                  {selectedDrafts.length || drafts.length}
+                </span>
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>

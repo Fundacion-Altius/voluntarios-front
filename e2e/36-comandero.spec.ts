@@ -299,6 +299,15 @@ async function openAdmin(page: Page) {
   await page.getByTestId('comandero-admin').waitFor({ timeout: 10000 });
 }
 
+/** Docente: create classroom mesas Mesa 1..N (skips labels already on the floor). */
+async function addClassroomTables(page: Page, n = 1) {
+  const count = page.getByTestId('comandero-table-count');
+  await count.waitFor({ timeout: 8000 });
+  await count.fill(String(n));
+  await page.getByTestId('comandero-table-batch-add').click();
+  await expect(page.getByTestId('comandero-floor-table').first()).toBeVisible({ timeout: 10000 });
+}
+
 /** Docente stepper: Carta is the default; Abrir servicio holds the start-session form. */
 async function goAdminAbrir(page: Page) {
   await page.getByTestId('comandero-step-abrir').click();
@@ -626,7 +635,9 @@ test.describe('KL-US-041 servir y cerrar cuenta', () => {
     // Serve + close from the waiter sheet.
     await page.getByTestId('comandero-tab-camarero').click();
     await openWaiterSheet(page);
-    await page.getByTestId('comandero-serve-line').first().click();
+    await expect(page.getByTestId('comandero-ready-line').first()).toBeVisible({ timeout: 8000 });
+    await expect(page.getByTestId('comandero-serve-line')).toBeEnabled({ timeout: 8000 });
+    await page.getByTestId('comandero-serve-line').click();
     await page.getByTestId('comandero-close-bill').first().click();
     // Table shows "Libre" once the order is closed.
     await expect(page.getByText('Libre').first()).toBeVisible({ timeout: 8000 });
@@ -669,9 +680,7 @@ test.describe('KL-US-043 vista de sala del docente por polling + resumen', () =>
     await goAdminAbrir(page);
     await page.getByTestId('comandero-session-label').fill(sessionLabel);
     await page.getByTestId('comandero-session-start').click();
-    await page.getByTestId('comandero-table-label').waitFor({ timeout: 8000 });
-    await page.getByTestId('comandero-table-label').fill('Mesa 1');
-    await page.getByTestId('comandero-table-add').click();
+    await addClassroomTables(page, 1);
 
     // Floor (polling) shows the table.
     await expect(page.getByTestId('comandero-floor-table').first()).toBeVisible({ timeout: 8000 });
@@ -749,9 +758,7 @@ test.describe('Comandero redesign: primary course', () => {
       await goAdminAbrir(page);
       await page.getByTestId('comandero-session-label').fill(label);
       await page.getByTestId('comandero-session-start').click();
-      await page.getByTestId('comandero-table-label').waitFor({ timeout: 8000 });
-      await page.getByTestId('comandero-table-label').fill('Mesa 1');
-      await page.getByTestId('comandero-table-add').click();
+      await addClassroomTables(page, 1);
       const tableCard = page.getByTestId('comandero-floor-table').filter({ hasText: 'Mesa 1' });
       await expect(tableCard).toBeVisible({ timeout: 8000 });
 
@@ -845,7 +852,8 @@ test.describe('Comandero redesign: exception course', () => {
         'comandero-item-name',
         'comandero-session-start',
         'comandero-session-close',
-        'comandero-table-add',
+        'comandero-table-batch-add',
+        'comandero-table-count',
       ]) {
         await expect(page.getByTestId(teacherControl), teacherControl).toHaveCount(0);
       }
@@ -931,9 +939,7 @@ test.describe('Comandero 10.2 audit flows', () => {
     await goAdminAbrir(page);
     await page.getByTestId('comandero-session-label').fill(label);
     await page.getByTestId('comandero-session-start').click();
-    await page.getByTestId('comandero-table-label').waitFor({ timeout: 8000 });
-    await page.getByTestId('comandero-table-label').fill('Mesa 1');
-    await page.getByTestId('comandero-table-add').click();
+    await addClassroomTables(page, 1);
     await expect(page.getByTestId('comandero-floor-table').first()).toBeVisible({ timeout: 8000 });
 
     // Student sees frozen snapshot prices.
@@ -1016,7 +1022,9 @@ test.describe('Comandero 10.2 audit flows', () => {
       await page.getByTestId('comandero-tab-camarero').click();
       await openWaiterSheet(page);
       await expect(page.getByTestId('comandero-waiter-table').first()).toContainText(money('6,00'));
-      await page.getByTestId('comandero-serve-line').first().click();
+      await expect(page.getByTestId('comandero-ready-line').first()).toBeVisible({ timeout: 8000 });
+      await expect(page.getByTestId('comandero-serve-line')).toBeEnabled({ timeout: 8000 });
+      await page.getByTestId('comandero-serve-line').click();
       await page.getByTestId('comandero-close-bill').first().click();
       await expect(page.getByText('Libre').first()).toBeVisible({ timeout: 8000 });
     } finally {
@@ -1035,9 +1043,7 @@ test.describe('Comandero 10.2 audit flows', () => {
       await goAdminAbrir(page);
       await page.getByTestId('comandero-session-label').fill(label);
       await page.getByTestId('comandero-session-start').click();
-      await page.getByTestId('comandero-table-label').waitFor({ timeout: 8000 });
-      await page.getByTestId('comandero-table-label').fill('Mesa 1');
-      await page.getByTestId('comandero-table-add').click();
+      await addClassroomTables(page, 1);
       const tableCard = page.getByTestId('comandero-floor-table').filter({ hasText: 'Mesa 1' });
       await expect(tableCard).toBeVisible({ timeout: 8000 });
 
@@ -1236,8 +1242,9 @@ test.describe('Comandero 10.2 product asks', () => {
 
       await page.getByTestId('comandero-tab-camarero').click();
       await openWaiterSheet(page);
-      await page.getByTestId('comandero-serve-line').first().click();
-      await page.getByTestId('comandero-serve-line').first().click();
+      await expect(page.getByTestId('comandero-ready-line').first()).toBeVisible({ timeout: 8000 });
+      await expect(page.getByTestId('comandero-serve-line')).toBeEnabled({ timeout: 8000 });
+      await page.getByTestId('comandero-serve-line').click();
       await page.getByTestId('comandero-close-bill').first().click();
       await expect(page.getByText('Libre').first()).toBeVisible({ timeout: 8000 });
 

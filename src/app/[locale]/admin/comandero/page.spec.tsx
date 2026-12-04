@@ -174,10 +174,10 @@ describe('Comandero admin: practice session', () => {
     await userEvent.type(await screen.findByTestId('comandero-session-label'), 'Servicio mediodía');
     await userEvent.click(screen.getByTestId('comandero-session-start'));
 
-    await userEvent.type(await screen.findByTestId('comandero-table-label'), 'Mesa 1');
-    await userEvent.click(screen.getByTestId('comandero-table-add'));
-    await userEvent.type(screen.getByTestId('comandero-table-label'), 'Mesa 2');
-    await userEvent.click(screen.getByTestId('comandero-table-add'));
+    const count = await screen.findByTestId('comandero-table-count');
+    await userEvent.clear(count);
+    await userEvent.type(count, '2');
+    await userEvent.click(screen.getByTestId('comandero-table-batch-add'));
 
     const tables = await waitFor(() => {
       const found = screen.getAllByTestId('comandero-floor-table');
