@@ -2,13 +2,13 @@ import { expect, type Page, request as apiContext, test } from '@playwright/test
 import { adminLogin, authHeaders, loginAsBrowserOnHost } from './helpers';
 
 /**
- * Comandero (KL-E-022) end-to-end — browser stories (KL-US-037…044).
+ * Comandero (KL-E-022) end-to-end — browser stories only (KL-US-037…043 + UI FOVs).
  *
  * HTTP 409/403/isolation/snapshot/reclose/non-Altius Host →
- * comanderoApi.spec.ts / comanderoRolesApi.spec.ts.
+ * comanderoApi.spec.ts / comanderoRolesApi.spec.ts (not this file).
  *
  * Incidental seed uses same-origin /api/comandero via the Altius front host
- * (Next rewrite), never BACKEND_URL request.fetch asserts.
+ * (Next rewrite), never BACKEND_URL or page.request outcome asserts.
  */
 
 const base = new URL(process.env.NEXTAUTH_URL || 'http://localhost:3000');
@@ -453,25 +453,7 @@ test.describe('KL-US-043 vista de sala del docente por polling + resumen', () =>
 });
 
 // Practice record + same-tenant queue isolation → comanderoApi.spec.ts
-// Non-Altius Host 403 → comanderoApi "blocks comandero on a non-Altius Host…"
-
-test.describe('KL-E-022 el comandero es exclusivo de Altius', () => {
-  test.describe.configure({ timeout: 120000 });
-  const HE_ORIGIN = `${base.protocol}//homelessentrepreneur.localhost:${base.port || '80'}`;
-
-  test('en el host de otro tenant el login Altius es rechazado', async ({ page }) => {
-    const loginRes = await page.request.post(`${HE_ORIGIN}/api/auth/login`, {
-      data: { email: ADMIN.email, password: ADMIN.password },
-    });
-    expect(loginRes.status(), 'Altius admin must not log in on HE host').toBe(401);
-  });
-
-  test('en el host de Altius el comandero si responde', async ({ page }) => {
-    await loginAsBrowserOnHost(page, ALTIUS_ORIGIN, ADMIN.email, ADMIN.password);
-    const res = await page.request.get(`${ALTIUS_ORIGIN}/api/comandero/menu`);
-    expect(res.ok(), 'comandero API must be available on the Altius host').toBeTruthy();
-  });
-});
+// Non-Altius Host 403 + Altius menu availability → comanderoRolesApi / comanderoApi
 
 test.describe('Comandero edge cases (browser)', () => {
   test.describe.configure({ timeout: 120000 });
