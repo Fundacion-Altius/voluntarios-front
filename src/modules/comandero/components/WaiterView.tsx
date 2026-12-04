@@ -69,8 +69,9 @@ export function WaiterView({ sessionId }: { sessionId: string }) {
 
   const openTable = async (entry: FloorTable) => {
     if (!entry.open_order) {
-      const res = await run(entry.table.id, () => comanderoApi.openOrder(entry.table.id));
-      if (!res.success) return;
+      // Floor poll can lag: Abrir is gone but entry still looks free. openOrder then
+      // 409s; still select the mesa so the sheet opens on the existing comanda.
+      await run(entry.table.id, () => comanderoApi.openOrder(entry.table.id));
     }
     setSelectedTableId(entry.table.id);
     setNote('');
@@ -146,8 +147,18 @@ export function WaiterView({ sessionId }: { sessionId: string }) {
         )}
       </div>
 
-      <Sheet open={Boolean(selected)} onOpenChange={(open) => !open && setSelectedTableId(null)}>
-        <SheetContent side="bottom" className="max-h-[94vh] overflow-y-auto rounded-t-3xl p-4 sm:max-w-lg sm:rounded-t-3xl">
+      {/* key remounts Sheet when selecting a mesa after dismiss — avoids Radix
+          controlled-open getting stuck closed after the X/Escape close path. */}
+      <Sheet
+        key={selectedTableId ?? 'closed'}
+        open={Boolean(selected)}
+        onOpenChange={(open) => !open && setSelectedTableId(null)}
+      >
+        <SheetContent
+          side="bottom"
+          className="max-h-[94vh] overflow-y-auto rounded-t-3xl p-4 sm:max-w-lg sm:rounded-t-3xl"
+          data-testid="comandero-waiter-sheet"
+        >
           {selected?.open_order && (
             <TableSheet
               entry={selected}
@@ -229,7 +240,7 @@ function TableSheet({
   const order = entry.open_order!;
 
   return (
-    <div className="space-y-4 pb-6" data-testid="comandero-waiter-sheet">
+    <div className="space-y-4 pb-6" data-testid="comandero-waiter-sheet-body">
       <div className="mx-auto h-1.5 w-11 rounded-full bg-border" aria-hidden />
       <SheetHeader className="space-y-1 text-left">
         <div className="flex items-start justify-between gap-3">

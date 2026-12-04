@@ -224,9 +224,13 @@ export async function adminLogin(request: any, retries = 3): Promise<{ authToken
 }
 
 export function authHeaders(token: string, csrf: string) {
+  // Double-submit CSRF: header alone is not enough once the request jar has a
+  // csrf_token cookie (middleware mints one on the first cookieless POST). Keep
+  // Cookie and X-CSRF-Token identical to the login response token.
   return {
     Authorization: `Bearer ${token}`,
     'X-CSRF-Token': csrf,
+    Cookie: `csrf_token=${csrf}`,
   };
 }
 

@@ -1,5 +1,5 @@
 import { expect, type Page, request as apiContext, test } from '@playwright/test';
-import { adminLogin, authHeaders, loginAsBrowserOnHost } from './helpers';
+import { adminLogin, authHeaders, BACKEND_URL, loginAsBrowserOnHost } from './helpers';
 
 /**
  * Comandero (KL-E-022) end-to-end — browser stories only (KL-US-037…043 + UI FOVs).
@@ -10,13 +10,15 @@ import { adminLogin, authHeaders, loginAsBrowserOnHost } from './helpers';
  * HTTP 409/403/isolation/snapshot/reclose/non-Altius Host →
  * comanderoApi.spec.ts / comanderoRolesApi.spec.ts / comandero.integration.test.ts.
  *
- * Incidental same-origin /api/comandero seed (or teacher-close stimulus) is OK only when
- * the test then asserts in the browser. afterEach/afterAll restore DEMO_DISHES carta.
+ * Incidental seed/cleanup hits the backend directly (not the Next proxy) so CSRF
+ * cookies stay on one host. afterEach/afterAll restore DEMO_DISHES carta.
  */
 
 const base = new URL(process.env.NEXTAUTH_URL || 'http://localhost:3000');
 const ALTIUS_ORIGIN = `${base.protocol}//fundacionaltius.localhost:${base.port || '80'}`;
-const api = `${ALTIUS_ORIGIN}/api/comandero`;
+/** Seed/cleanup only — browser flows use ALTIUS_ORIGIN UI. */
+const api = `${BACKEND_URL}/api/comandero`;
+const seedHost = { Host: 'fundacionaltius.localhost' };
 
 // Docente = admin (drives /admin/comandero). Alumno = general (drives /portal/comandero);
 // the portal layout redirects non-general roles to /admin/dashboard, so the student surfaces
@@ -32,7 +34,11 @@ async function apiHeaders(request: Parameters<typeof adminLogin>[0]) {
   const cached = headersCache.get(request as object);
   if (cached) return cached;
   const { authToken, csrfToken } = await adminLogin(request);
-  const headers = { ...authHeaders(authToken, csrfToken), 'Content-Type': 'application/json' };
+  const headers = {
+    ...authHeaders(authToken, csrfToken),
+    ...seedHost,
+    'Content-Type': 'application/json',
+  };
   headersCache.set(request as object, headers);
   return headers;
 }
@@ -107,17 +113,34 @@ async function seedSession(request: Parameters<typeof adminLogin>[0], tag: strin
   const carta = await seedCarta(request, tag);
   const sessionLabel = `E2E ${tag}`;
   trackSessionLabel(sessionLabel, hold);
-  const session = await (
-    await request.fetch(`${api}/sessions`, { method: 'POST', headers, data: { label: sessionLabel } })
-  ).json();
-  const snapshot = await (await request.fetch(`${api}/sessions/${session.id}/snapshot`, { headers })).json();
+  const sessionRes = await request.fetch(`${api}/sessions`, { method: 'POST', headers, data: { label: sessionLabel } });
+  const session = await sessionRes.json();
+  if (!sessionRes.ok() || !session?.id) {
+    throw new Error(
+      `seedSession create failed status=${sessionRes.status()} carta=${JSON.stringify(carta)} body=${JSON.stringify(session)}`,
+    );
+  }
+  const snapshotRes = await request.fetch(`${api}/sessions/${session.id}/snapshot`, { headers });
+  const snapshot = await snapshotRes.json();
+  if (!snapshotRes.ok() || !Array.isArray(snapshot)) {
+    throw new Error(
+      `seedSession snapshot failed status=${snapshotRes.status()} sessionId=${session.id} body=${JSON.stringify(snapshot).slice(0, 500)}`,
+    );
+  }
   await request.fetch(`${api}/sessions/${session.id}/tables`, { method: 'POST', headers, data: { label: 'Mesa 1' } });
+  const snapPlato = snapshot.find((s: { source_item_id: string }) => s.source_item_id === carta.platoId);
+  const snapBebida = snapshot.find((s: { source_item_id: string }) => s.source_item_id === carta.bebidaId);
+  if (!snapPlato?.id || !snapBebida?.id) {
+    throw new Error(
+      `seedSession snapshot missing items platoId=${carta.platoId} bebidaId=${carta.bebidaId} names=${snapshot.map((s: { name: string }) => s.name).join('|')}`,
+    );
+  }
   return {
     ...carta,
     sessionId: session.id,
     sessionLabel,
-    snapPlatoId: snapshot.find((s: { source_item_id: string }) => s.source_item_id === carta.platoId).id,
-    snapBebidaId: snapshot.find((s: { source_item_id: string }) => s.source_item_id === carta.bebidaId).id,
+    snapPlatoId: snapPlato.id,
+    snapBebidaId: snapBebida.id,
   };
 }
 
@@ -246,21 +269,32 @@ async function expectMenuRow(page: Page, itemName: string, station?: RegExp | st
  * name as a substring (not exact) — the per-test tag keeps it unambiguous.
  */
 async function dismissWaiterSheet(page: Page) {
-  if ((await page.getByTestId('comandero-waiter-sheet').count()) === 0) return;
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('comandero-waiter-sheet')).toHaveCount(0, { timeout: 10000 });
+  const body = page.getByTestId('comandero-waiter-sheet-body');
+  if (!(await body.isVisible().catch(() => false))) return;
+  // Prefer the Sheet X control over Escape — Escape + Radix controlled mode
+  // can leave the dialog unable to reopen on the next click in Chromium.
+  // Do not match "Cerrar cuenta" (close-bill).
+  const closeBtn = page.getByTestId('comandero-waiter-sheet').getByRole('button', { name: 'Close', exact: true });
+  if ((await closeBtn.count()) > 0) {
+    await closeBtn.click();
+  } else {
+    await page.keyboard.press('Escape');
+  }
+  await expect(body).toHaveCount(0, { timeout: 10000 });
+  await expect(page.locator('body')).not.toHaveCSS('pointer-events', 'none', { timeout: 5000 });
 }
 
 async function openWaiterSheet(page: Page) {
   await page.getByTestId('comandero-waiter-table').first().waitFor({ timeout: 15000 });
-  if ((await page.getByTestId('comandero-waiter-sheet').count()) > 0) return;
+  if (await page.getByTestId('comandero-waiter-sheet-body').isVisible().catch(() => false)) return;
   const openBtn = page.getByTestId('comandero-open-order').first();
   if (await openBtn.isVisible().catch(() => false)) {
     await openBtn.click();
   } else {
+    // Occupied mesa: the table card itself reopens the sheet (Abrir is hidden).
     await page.getByTestId('comandero-waiter-open-sheet').first().click();
   }
-  await page.getByTestId('comandero-waiter-sheet').waitFor({ timeout: 15000 });
+  await expect(page.getByTestId('comandero-waiter-sheet-body')).toBeVisible({ timeout: 15000 });
 }
 
 async function waiterAddLine(page: Page, itemName: string, note: string) {
@@ -337,10 +371,12 @@ test.describe('KL-US-038 mesas y apertura de comanda', () => {
       await expect(table).not.toContainText(/Libre/i);
 
       // Re-entering the mesa opens the existing sheet; still no second Abrir.
-      await page.getByTestId('comandero-waiter-open-sheet').first().click();
-      await expect(page.getByTestId('comandero-waiter-sheet')).toBeVisible({ timeout: 15000 });
+      await openWaiterSheet(page);
       await expect(page.getByTestId('comandero-open-order')).toHaveCount(0);
-      await expect(page.getByTestId('comandero-waiter-sheet').getByText(seed.platoName)).toBeVisible();
+      // Name appears on the order line and again on the menu tile — assert the line.
+      await expect(
+        page.getByTestId('comandero-waiter-sheet-body').getByRole('listitem').filter({ hasText: seed.platoName }),
+      ).toBeVisible();
     } finally {
       await cleanupSeed(request, seed);
     }
