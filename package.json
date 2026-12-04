@@ -18,6 +18,8 @@
     "test:debug": "jest --inspect-brk",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:e2e:comandero": "playwright test --project=comandero --workers=1",
+    "test:e2e:comandero:ui": "playwright test --ui --project=comandero --workers=1",
     "test:e2e:forms-review": "pnpm build && PLAYWRIGHT_FORMS_PROD=1 playwright test --project=forms-review --workers=1",
     "test:e2e:forms-review:ui": "pnpm build && PLAYWRIGHT_FORMS_PROD=1 playwright test --ui --project=forms-review --workers=1",
     "test:e2e:forms-review:skip-build": "PLAYWRIGHT_FORMS_PROD=1 playwright test --project=forms-review --workers=1",

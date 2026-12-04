@@ -50,6 +50,8 @@ export default defineConfig({
         '**/08-real-flow.spec.ts',
         '**/26-video-*.spec.ts',
         '**/*.setup.ts',
+        // Owned by project `comandero` (serial; shared tenant carta)
+        '**/36-comandero.spec.ts',
         // Owned by project `forms-review` (run with --workers=1)
         '**/40-forms-*.spec.ts',
         '**/41-forms-*.spec.ts',
@@ -60,6 +62,23 @@ export default defineConfig({
         // Owned by project `scheduler-review`
         '**/46-scheduler-*.spec.ts',
       ],
+    },
+    {
+      // Comandero (KL-E-022) — shared Altius carta/sessions; always serial.
+      // Run: pnpm test:e2e:comandero   or   pnpm test:e2e:comandero:ui
+      // Do NOT open the default chromium project and "Run all" — that parallelizes.
+      name: 'comandero',
+      fullyParallel: false,
+      workers: 1,
+      use: {
+        browserName: 'chromium',
+        actionTimeout: 15000,
+        navigationTimeout: 60000,
+        launchOptions: {
+          args: [`--host-resolver-rules=${TENANT_HOST_RESOLVER}`],
+        },
+      },
+      testMatch: '**/36-comandero.spec.ts',
     },
     {
       name: 'real-api',

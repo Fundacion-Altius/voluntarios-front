@@ -12,6 +12,11 @@ import { adminLogin, authHeaders, BACKEND_URL, loginAsBrowserOnHost } from './he
  *
  * Incidental seed/cleanup hits the backend directly (not the Next proxy) so CSRF
  * cookies stay on one host. afterEach/afterAll restore DEMO_DISHES carta.
+ *
+ * Serial only (shared Altius carta/sessions). Prefer:
+ *   pnpm test:e2e:comandero
+ *   pnpm test:e2e:comandero:ui
+ * Do not "Run all" under the default chromium project — that parallelizes.
  */
 
 const base = new URL(process.env.NEXTAUTH_URL || 'http://localhost:3000');
