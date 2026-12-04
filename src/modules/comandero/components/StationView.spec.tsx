@@ -39,7 +39,7 @@ describe('StationView (KL-S-050 cola de estación)', () => {
     global.fetch = originalFetch;
   });
 
-  it('renders only its station queue and advances a line', async () => {
+  it('renders only its station queue and advances a selected line', async () => {
     const advanceCalls: string[] = [];
     global.fetch = jest.fn((input: RequestInfo | URL) => {
       const url = String(input);
@@ -63,8 +63,9 @@ describe('StationView (KL-S-050 cola de estación)', () => {
     expect(await screen.findByText('Croquetas')).toBeInTheDocument();
     expect(screen.getByText(/sin gluten/)).toBeInTheDocument();
 
-    // Advancing calls the advance endpoint for this line.
-    await userEvent.click(screen.getByRole('button', { name: /empezar a preparar/i }));
+    // Whole-row tap selects, then batch advance.
+    await userEvent.click(screen.getByTestId('comandero-station-line'));
+    await userEvent.click(screen.getByTestId('comandero-advance-selected'));
     await waitFor(() => expect(advanceCalls.length).toBeGreaterThan(0));
   });
 
@@ -115,9 +116,9 @@ describe('StationView (KL-S-050 cola de estación)', () => {
     expect(await screen.findByText('Croquetas')).toBeInTheDocument();
     expect(screen.getByText('Merluza')).toBeInTheDocument();
 
-    const checks = screen.getAllByTestId('comandero-station-line-select');
-    await userEvent.click(checks[0]);
-    await userEvent.click(checks[1]);
+    const rows = screen.getAllByTestId('comandero-station-line');
+    await userEvent.click(rows[0]);
+    await userEvent.click(rows[1]);
     await userEvent.click(screen.getByTestId('comandero-advance-selected'));
     await waitFor(() => expect(advanceCalls.length).toBe(2));
   });

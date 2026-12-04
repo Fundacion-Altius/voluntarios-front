@@ -32,21 +32,12 @@ function activeLines(lines: QueueLine[]): QueueLine[] {
   return lines.filter((l) => l.status !== 'anulado');
 }
 
-function primaryLine(lines: QueueLine[]): QueueLine | null {
-  const live = activeLines(lines);
-  if (live.length === 0) return null;
-  const preparing = live.find((l) => l.status === 'en_preparacion');
-  if (preparing) return preparing;
-  const ordered = live.find((l) => l.status === 'pedido');
-  return ordered ?? live[0];
-}
-
 export function StationView({ sessionId, station }: { sessionId: string; station: Station }) {
   const t = useTranslations('comandero.portal');
   const tStatus = useTranslations('comandero.status');
   const locale = useLocale();
   const stationName = t(`role.${station}`);
-  const { lines, error, advance, advanceMany } = useComanderoStation(sessionId, station);
+  const { lines, error, advanceMany } = useComanderoStation(sessionId, station);
   const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -84,12 +75,17 @@ export function StationView({ sessionId, station }: { sessionId: string; station
     });
   };
 
-  const onAdvanceOne = async (lineId: string) => {
-    setActionError(null);
-    setPending(true);
-    const err = await advance(lineId);
-    if (err) setActionError(err);
-    setPending(false);
+  const setTicketSelected = (ticketLines: QueueLine[], checked: boolean) => {
+    const ids = activeLines(ticketLines).map((l) => l.id);
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (checked) {
+        for (const id of ids) next.add(id);
+      } else {
+        for (const id of ids) next.delete(id);
+      }
+      return next;
+    });
   };
 
   const onAdvanceSelected = async () => {
@@ -117,7 +113,7 @@ export function StationView({ sessionId, station }: { sessionId: string; station
           </span>
           <div>
             <h2 className="font-heading text-xl font-semibold text-white">{t('station.title', { station: stationName })}</h2>
-            <p className="text-sm text-[#a7abc0]">{t('station.liveHint')}</p>
+            <p className="text-sm text-[#a7abc0]">{t('station.batchHint')}</p>
           </div>
         </div>
         <span className="rounded-full bg-[#2b2e40] px-3 py-1 text-sm font-semibold" data-testid="comandero-station-count">
@@ -128,21 +124,32 @@ export function StationView({ sessionId, station }: { sessionId: string; station
       {error && <p className="mb-3 rounded-md bg-red-950/50 p-2 text-sm text-red-200">{error}</p>}
       {actionError && <p className="mb-3 rounded-md bg-red-950/50 p-2 text-sm text-red-200">{actionError}</p>}
 
-      {selectedLines.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-[#2b2e40] p-3" data-testid="comandero-station-bulk">
-          <span className="text-sm text-[#d7dae8]">{t('station.selected', { n: selectedLines.length })}</span>
-          <Button
-            className="min-h-11 rounded-xl bg-[#e2bd7a] text-[#1a1408] hover:bg-[#d4ad68]"
-            data-testid="comandero-advance-selected"
-            disabled={pending}
-            onClick={() => void onAdvanceSelected()}
-          >
-            {bulkStatus
-              ? t(`station.${nextActionKey(bulkStatus)}`)
-              : t('station.advanceSelected', { n: selectedLines.length })}
-          </Button>
-        </div>
-      )}
+      <div
+        className={cn(
+          'mb-3 flex flex-wrap items-center gap-2 rounded-xl p-3',
+          selectedLines.length > 0 ? 'bg-[#2b2e40]' : 'border border-dashed border-[#3a3e52] bg-transparent',
+        )}
+        data-testid="comandero-station-bulk"
+      >
+        <span className="text-sm text-[#d7dae8]">
+          {selectedLines.length > 0
+            ? t('station.selected', { n: selectedLines.length })
+            : t('station.selectToAdvance')}
+        </span>
+        <Button
+          type="button"
+          className="min-h-11 rounded-xl bg-[#e2bd7a] text-[#1a1408] hover:bg-[#d4ad68] disabled:opacity-40"
+          data-testid="comandero-advance-selected"
+          disabled={pending || selectedLines.length === 0}
+          onClick={() => void onAdvanceSelected()}
+        >
+          {bulkStatus
+            ? t(`station.${nextActionKey(bulkStatus)}`)
+            : selectedLines.length > 0
+              ? t('station.advanceSelected', { n: selectedLines.length })
+              : t('station.advance')}
+        </Button>
+      </div>
 
       {lines.length === 0 ? (
         <p className="text-sm text-[#a7abc0]">
@@ -153,8 +160,9 @@ export function StationView({ sessionId, station }: { sessionId: string; station
           {tickets.map((ticket) => {
             const live = activeLines(ticket.lines);
             const wait = live.length > 0 ? oldestWait(live, now) : 0;
-            const focus = primaryLine(ticket.lines);
             const late = live.length > 0 && waitIsLate(wait);
+            const liveIds = live.map((l) => l.id);
+            const ticketAllSelected = liveIds.length > 0 && liveIds.every((id) => selected.has(id));
             return (
               <article
                 key={ticket.tableId}
@@ -165,7 +173,19 @@ export function StationView({ sessionId, station }: { sessionId: string; station
                 data-testid="comandero-station-ticket"
               >
                 <header className="flex items-center justify-between gap-2">
-                  <h3 className="font-heading text-xl font-bold text-white">{ticket.tableLabel}</h3>
+                  <div className="flex min-w-0 items-center gap-2">
+                    {live.length > 0 && (
+                      <input
+                        type="checkbox"
+                        className="size-5 shrink-0 accent-[#e2bd7a]"
+                        data-testid="comandero-station-ticket-select"
+                        checked={ticketAllSelected}
+                        aria-label={t('station.selectTicket', { table: ticket.tableLabel })}
+                        onChange={(e) => setTicketSelected(ticket.lines, e.target.checked)}
+                      />
+                    )}
+                    <h3 className="font-heading text-xl font-bold text-white">{ticket.tableLabel}</h3>
+                  </div>
                   {live.length > 0 && (
                     <span
                       className={cn(
@@ -186,20 +206,36 @@ export function StationView({ sessionId, station }: { sessionId: string; station
                         key={l.id}
                         data-testid="comandero-station-line"
                         data-status={l.status}
+                        aria-selected={voided ? undefined : checked}
+                        aria-label={voided ? undefined : t('station.selectLine', { name: l.name })}
+                        tabIndex={voided ? undefined : 0}
                         className={cn(
                           'flex items-start gap-3 rounded-xl bg-[#2b2e40] p-3 text-sm',
+                          !voided && 'cursor-pointer',
                           checked && 'ring-2 ring-[#e2bd7a]/60',
                           voided && 'opacity-80 ring-1 ring-[#ff8aa0]/40',
                         )}
+                        onClick={() => {
+                          if (voided) return;
+                          toggle(l.id);
+                        }}
+                        onKeyDown={(e) => {
+                          if (voided) return;
+                          if (e.key === ' ' || e.key === 'Enter') {
+                            e.preventDefault();
+                            toggle(l.id);
+                          }
+                        }}
                       >
                         {!voided && (
                           <input
                             type="checkbox"
-                            className="mt-1 size-5 shrink-0 accent-[#e2bd7a]"
+                            className="pointer-events-none mt-1 size-5 shrink-0 accent-[#e2bd7a]"
                             data-testid="comandero-station-line-select"
                             checked={checked}
-                            aria-label={t('station.selectLine', { name: l.name })}
-                            onChange={() => toggle(l.id)}
+                            readOnly
+                            tabIndex={-1}
+                            aria-hidden
                           />
                         )}
                         <div className="min-w-0 flex-1">
@@ -219,16 +255,6 @@ export function StationView({ sessionId, station }: { sessionId: string; station
                     );
                   })}
                 </ul>
-                {focus && (
-                  <Button
-                    className="min-h-12 w-full rounded-xl bg-[#e2bd7a] text-[#1a1408] hover:bg-[#d4ad68]"
-                    data-testid="comandero-advance-line"
-                    disabled={pending}
-                    onClick={() => void onAdvanceOne(focus.id)}
-                  >
-                    {t(`station.${nextActionKey(focus.status)}`)}
-                  </Button>
-                )}
               </article>
             );
           })}

@@ -1,7 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { Loader2, MoreVertical, Plus, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Loader2, MoreVertical, Plus } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import {
@@ -181,16 +181,24 @@ export function WaiterView({ sessionId, isDocente = false }: { sessionId: string
               tStatus={tStatus}
               isDocente={isDocente}
               onServe={(line) => void run(line.id, () => comanderoApi.serveLine(line.id))}
-              onSendDrafts={() =>
+              onSendDrafts={(lines) =>
                 void run('send-drafts', async () => {
-                  for (const line of drafts) {
+                  for (const line of lines) {
                     const r = await comanderoApi.confirmLine(line.id);
                     if (!r.success) return r;
                   }
                   return { success: true };
                 })
               }
-              onCancelDraft={(line) => void run(`cancel-${line.id}`, () => comanderoApi.cancelDraftLine(line.id))}
+              onRemoveDrafts={(lines) =>
+                void run('remove-drafts', async () => {
+                  for (const line of lines) {
+                    const r = await comanderoApi.cancelDraftLine(line.id);
+                    if (!r.success) return r;
+                  }
+                  return { success: true };
+                })
+              }
               onVoid={(line, reason) => void run(`void-${line.id}`, () => comanderoApi.voidLine(line.id, reason))}
               onAdd={async (item) => {
                 const orderId = selected.open_order!.id;
@@ -236,7 +244,7 @@ function TableSheet({
   isDocente,
   onServe,
   onSendDrafts,
-  onCancelDraft,
+  onRemoveDrafts,
   onVoid,
   onAdd,
   onCloseBill,
@@ -257,8 +265,8 @@ function TableSheet({
   tStatus: ReturnType<typeof useTranslations>;
   isDocente: boolean;
   onServe: (line: OrderLine) => void;
-  onSendDrafts: () => void;
-  onCancelDraft: (line: OrderLine) => void;
+  onSendDrafts: (lines: OrderLine[]) => void;
+  onRemoveDrafts: (lines: OrderLine[]) => void;
   onVoid: (line: OrderLine, reason: string) => void;
   onAdd: (item: SessionMenuItem) => void;
   onCloseBill: () => void;
@@ -266,7 +274,40 @@ function TableSheet({
   const items = menuTab === 'plato' ? platos : bebidas;
   const order = entry.open_order!;
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+  const [selectedDraftIds, setSelectedDraftIds] = useState<Set<string>>(() => new Set());
+  const knownDraftIds = useRef<Set<string>>(new Set());
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // New drafts arrive selected; drop selection for lines that left the ticket.
+  useEffect(() => {
+    const liveIds = drafts.map((d) => d.id);
+    const live = new Set(liveIds);
+    setSelectedDraftIds((prev) => {
+      const next = new Set(Array.from(prev).filter((id) => live.has(id)));
+      for (const id of liveIds) {
+        if (!knownDraftIds.current.has(id)) next.add(id);
+      }
+      return next;
+    });
+    knownDraftIds.current = live;
+  }, [drafts]);
+
+  const selectedDrafts = useMemo(
+    () => drafts.filter((d) => selectedDraftIds.has(d.id)),
+    [drafts, selectedDraftIds],
+  );
+  const allDraftsSelected = drafts.length > 0 && selectedDrafts.length === drafts.length;
+
+  const toggleDraft = (lineId: string) => {
+    setSelectedDraftIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(lineId)) next.delete(lineId);
+      else next.add(lineId);
+      return next;
+    });
+  };
+
+  const selectAllDrafts = () => setSelectedDraftIds(new Set(drafts.map((d) => d.id)));
 
   const askVoid = (line: OrderLine) => {
     const reason = window.prompt(t('waiter.voidReasonPrompt'));
@@ -282,6 +323,8 @@ function TableSheet({
       longPressTimer.current = null;
     }
   };
+
+  const batchBusy = pending === 'send-drafts' || pending === 'remove-drafts';
 
   return (
     <div className="flex min-h-0 flex-col" data-testid="comandero-waiter-sheet-body">
@@ -300,22 +343,56 @@ function TableSheet({
           </div>
         </SheetHeader>
 
+        {drafts.length > 0 && (
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span data-testid="comandero-draft-selected-count">
+              {t('waiter.draftSelected', { n: selectedDrafts.length })}
+            </span>
+            {!allDraftsSelected && (
+              <button
+                type="button"
+                className="font-semibold text-foreground underline-offset-2 hover:underline"
+                data-testid="comandero-select-all-drafts"
+                onClick={selectAllDrafts}
+              >
+                {t('waiter.selectAllDrafts')}
+              </button>
+            )}
+          </div>
+        )}
+
         <ul className="grid gap-2">
           {entry.lines.map((l) => {
             const isDraft = l.status === 'borrador';
             const isVoided = l.status === 'anulado';
             const voidable = canVoidLine(l.status, isDocente);
+            const checked = selectedDraftIds.has(l.id);
             return (
               <li
                 key={l.id}
                 data-testid={isDraft ? 'comandero-draft-line' : 'comandero-order-line'}
                 data-status={l.status}
+                aria-selected={isDraft ? checked : undefined}
+                aria-label={isDraft ? t('waiter.selectDraft', { name: l.name }) : undefined}
                 className={cn(
                   'flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm',
-                  isDraft && 'border border-dashed border-border/80 bg-muted/40 text-muted-foreground',
+                  isDraft && 'cursor-pointer border border-dashed border-border/80 bg-muted/40 text-muted-foreground',
+                  isDraft && checked && 'ring-2 ring-[#a87b22]/35',
                   !isDraft && !isVoided && 'border border-transparent bg-card shadow-sm',
                   isVoided && 'border border-transparent bg-muted/30 text-muted-foreground',
                 )}
+                onClick={() => {
+                  if (!isDraft || batchBusy) return;
+                  toggleDraft(l.id);
+                }}
+                onKeyDown={(e) => {
+                  if (!isDraft || batchBusy) return;
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    toggleDraft(l.id);
+                  }
+                }}
+                tabIndex={isDraft ? 0 : undefined}
                 onContextMenu={(e) => {
                   if (!voidable) return;
                   e.preventDefault();
@@ -330,6 +407,17 @@ function TableSheet({
                 onTouchMove={clearLongPress}
                 onTouchCancel={clearLongPress}
               >
+                {isDraft && (
+                  <input
+                    type="checkbox"
+                    className="pointer-events-none size-5 shrink-0 accent-[#a87b22]"
+                    data-testid="comandero-draft-select"
+                    checked={checked}
+                    readOnly
+                    tabIndex={-1}
+                    aria-hidden
+                  />
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className={cn('min-w-0 truncate', isVoided && 'line-through')}>
@@ -356,19 +444,6 @@ function TableSheet({
                   )}
                 </div>
 
-                {isDraft && (
-                  <button
-                    type="button"
-                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-                    data-testid="comandero-cancel-draft"
-                    aria-label={t('waiter.removeDraft')}
-                    disabled={pending === `cancel-${l.id}` || pending === 'send-drafts'}
-                    onClick={() => onCancelDraft(l)}
-                  >
-                    <X className="size-4" />
-                  </button>
-                )}
-
                 {voidable && (
                   <DropdownMenu
                     open={menuOpenId === l.id}
@@ -381,6 +456,7 @@ function TableSheet({
                         data-testid="comandero-line-menu"
                         aria-label={t('waiter.lineActions')}
                         disabled={pending === `void-${l.id}`}
+                        onClick={(e) => e.stopPropagation()}
                       >
                         <MoreVertical className="size-4" />
                       </button>
@@ -462,20 +538,34 @@ function TableSheet({
       </div>
 
       {drafts.length > 0 && (
-        <div className="sticky bottom-0 z-10 border-t border-border/80 bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+        <div
+          className="sticky bottom-0 z-10 space-y-2 border-t border-border/80 bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80"
+          data-testid="comandero-draft-batch"
+        >
           <Button
             className="relative min-h-12 w-full rounded-xl"
             data-testid="comandero-send-drafts"
-            disabled={pending === 'send-drafts'}
-            onClick={onSendDrafts}
+            disabled={batchBusy || selectedDrafts.length === 0}
+            onClick={() => onSendDrafts(selectedDrafts)}
           >
-            {t('waiter.sendDrafts')}
+            {allDraftsSelected || selectedDrafts.length === 0
+              ? t('waiter.sendDrafts')
+              : t('waiter.sendSelected', { n: selectedDrafts.length })}
             <span
               className="ml-2 inline-flex min-w-6 items-center justify-center rounded-full bg-background/20 px-1.5 text-xs font-bold"
               data-testid="comandero-send-drafts-count"
             >
-              {drafts.length}
+              {selectedDrafts.length || drafts.length}
             </span>
+          </Button>
+          <Button
+            variant="outline"
+            className="min-h-11 w-full rounded-xl"
+            data-testid="comandero-remove-selected-drafts"
+            disabled={batchBusy || selectedDrafts.length === 0}
+            onClick={() => onRemoveDrafts(selectedDrafts)}
+          >
+            {t('waiter.removeSelected', { n: selectedDrafts.length })}
           </Button>
         </div>
       )}

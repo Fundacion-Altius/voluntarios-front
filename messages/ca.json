@@ -2721,7 +2721,10 @@
         "liveHint": "Cua en viu",
         "selected": "{n} seleccionades",
         "advanceSelected": "Avançar {n}",
-        "selectLine": "Seleccionar {name}"
+        "selectLine": "Seleccionar {name}",
+        "selectTicket": "Seleccionar {table}",
+        "selectToAdvance": "Selecciona línies per avançar",
+        "batchHint": "Selecciona · avança en lot"
       },
       "waiter": {
         "loading": "Carregant sala…",
@@ -2737,6 +2740,11 @@
         "cancelDraft": "Treu",
         "removeDraft": "Treu",
         "sendDrafts": "Envia-ho tot",
+        "sendSelected": "Envia les seleccionades",
+        "removeSelected": "Treu les seleccionades ({n})",
+        "draftSelected": "{n} pendents seleccionades",
+        "selectAllDrafts": "Selecciona-ho tot",
+        "selectDraft": "Seleccionar {name}",
         "lineActions": "Més accions",
         "voidLine": "Anul·la…",
         "voidReasonPrompt": "Motiu de l'anul·lació",

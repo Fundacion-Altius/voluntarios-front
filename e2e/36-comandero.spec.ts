@@ -71,16 +71,18 @@ interface Carta {
  * (Croquetas s41-<timestamp>, Tortilla…, E2E…) is deleted in afterEach/afterAll so a
  * Playwright run cannot refill the teacher carta for the next human QA.
  */
-const DEMO_CARTA = new Set([
-  'Croquetas de jamón',
-  'Merluza a la plancha',
-  'Ensalada de temporada',
-  'Tarta de queso',
-  'Caña',
-  'Agua con gas',
-  'Café solo',
-  'Refresco de limón',
-]);
+/** Full aula carta — names + category/price so restore can re-seed missing rows. */
+const DEMO_DISHES: ReadonlyArray<{ name: string; category: 'plato' | 'bebida'; price_cents: number }> = [
+  { name: 'Croquetas de jamón', category: 'plato', price_cents: 850 },
+  { name: 'Merluza a la plancha', category: 'plato', price_cents: 1650 },
+  { name: 'Ensalada de temporada', category: 'plato', price_cents: 700 },
+  { name: 'Tarta de queso', category: 'plato', price_cents: 550 },
+  { name: 'Caña', category: 'bebida', price_cents: 250 },
+  { name: 'Agua con gas', category: 'bebida', price_cents: 180 },
+  { name: 'Café solo', category: 'bebida', price_cents: 150 },
+  { name: 'Refresco de limón', category: 'bebida', price_cents: 220 },
+];
+const DEMO_CARTA = new Set(DEMO_DISHES.map((d) => d.name));
 
 /** Menu rows created by API seed — purged in afterEach (parallel) instead of a full carta scan. */
 const trackedMenuIds = new Set<string>();
@@ -89,23 +91,46 @@ function trackMenuId(id: string | undefined) {
   if (id) trackedMenuIds.add(id);
 }
 
-/** Create one uniquely-named plato (6,00) and bebida (2,50) for unambiguous session tiles. */
-async function seedCarta(request: Parameters<typeof adminLogin>[0], tag: string): Promise<Carta> {
+/**
+ * Reuse DEMO_DISHES on the shared tenant carta — never POST timestamped junk
+ * (`Cana re-…`, `Croquetas s40-…`) that pollutes portal/admin between runs.
+ * `tag` is kept for call-site compatibility; uniqueness lives in the session label.
+ */
+async function seedCarta(request: Parameters<typeof adminLogin>[0], _tag: string): Promise<Carta> {
   const headers = await apiHeaders(request);
-  const platoName = `Croquetas ${tag}`;
-  const bebidaName = `Cana ${tag}`;
-  const [platoRes, bebidaRes] = await Promise.all([
-    request.fetch(`${api}/menu`, { method: 'POST', headers, data: { name: platoName, category: 'plato', price_cents: 600 } }),
-    request.fetch(`${api}/menu`, { method: 'POST', headers, data: { name: bebidaName, category: 'bebida', price_cents: 250 } }),
-  ]);
-  const plato = await platoRes.json();
-  const bebida = await bebidaRes.json();
-  if (!platoRes.ok() || !plato?.id || !bebidaRes.ok() || !bebida?.id) {
-    throw new Error(`seedCarta failed plato=${platoRes.status()} bebida=${bebidaRes.status()}`);
+  const menuRes = await request.fetch(`${api}/menu`, { headers });
+  const menu = await menuRes.json();
+  if (!menuRes.ok() || !Array.isArray(menu)) {
+    throw new Error(`seedCarta menu list failed status=${menuRes.status()}`);
   }
-  trackMenuId(plato.id);
-  trackMenuId(bebida.id);
-  return { platoId: plato.id, bebidaId: bebida.id, platoName, bebidaName };
+  let plato = menu.find((i: { name?: string; category?: string }) => i.name === 'Merluza a la plancha' && i.category === 'plato');
+  let bebida = menu.find((i: { name?: string; category?: string }) => i.name === 'Caña' && i.category === 'bebida');
+  // Only create under the canonical DEMO names if the aula carta was wiped empty.
+  if (!plato?.id) {
+    const platoRes = await request.fetch(`${api}/menu`, {
+      method: 'POST',
+      headers,
+      data: { name: 'Merluza a la plancha', category: 'plato', price_cents: 1650 },
+    });
+    plato = await platoRes.json();
+    if (!platoRes.ok() || !plato?.id) throw new Error(`seedCarta restore plato failed status=${platoRes.status()}`);
+  }
+  if (!bebida?.id) {
+    const bebidaRes = await request.fetch(`${api}/menu`, {
+      method: 'POST',
+      headers,
+      data: { name: 'Caña', category: 'bebida', price_cents: 250 },
+    });
+    bebida = await bebidaRes.json();
+    if (!bebidaRes.ok() || !bebida?.id) throw new Error(`seedCarta restore bebida failed status=${bebidaRes.status()}`);
+  }
+  // Do NOT track DEMO ids — cleanup must never delete the aula carta.
+  return {
+    platoId: plato.id,
+    bebidaId: bebida.id,
+    platoName: plato.name as string,
+    bebidaName: bebida.name as string,
+  };
 }
 
 /** Delete tracked seed ids (fast path). */
@@ -117,16 +142,39 @@ async function purgeTrackedMenu(request: Parameters<typeof adminLogin>[0]) {
   await Promise.all(ids.map((id) => request.fetch(`${api}/menu/${id}`, { method: 'DELETE', headers })));
 }
 
-/** Delete every classroom menu row that is not a DEMO_DISHES name (afterAll / UI leftovers). */
+/**
+ * Wipe every non-DEMO menu row (e2e timestamps, Tortilla…, Cana re-…), then
+ * re-POST any missing DEMO_DISHES so the aula carta is exactly the 8 demo plates.
+ */
 async function restoreDemoCarta(request: Parameters<typeof adminLogin>[0]) {
   const headers = await apiHeaders(request);
-  const menu = await (await request.fetch(`${api}/menu`, { headers })).json();
+  const menuRes = await request.fetch(`${api}/menu`, { headers });
+  const menu = await menuRes.json();
   if (!Array.isArray(menu)) return;
   const junk = menu.filter(
     (item: { id?: string; name?: string }) => item?.id && typeof item.name === 'string' && !DEMO_CARTA.has(item.name),
   );
-  if (junk.length === 0) return;
-  await Promise.all(junk.map((item: { id: string }) => request.fetch(`${api}/menu/${item.id}`, { method: 'DELETE', headers })));
+  if (junk.length > 0) {
+    await Promise.all(junk.map((item: { id: string }) => request.fetch(`${api}/menu/${item.id}`, { method: 'DELETE', headers })));
+  }
+  const remaining = junk.length === 0 ? menu : await (await request.fetch(`${api}/menu`, { headers })).json();
+  if (!Array.isArray(remaining)) return;
+  const have = new Set(
+    remaining
+      .map((item: { name?: string }) => item?.name)
+      .filter((name: string | undefined): name is string => typeof name === 'string'),
+  );
+  const missing = DEMO_DISHES.filter((d) => !have.has(d.name));
+  if (missing.length === 0) return;
+  await Promise.all(
+    missing.map((d) =>
+      request.fetch(`${api}/menu`, {
+        method: 'POST',
+        headers,
+        data: { name: d.name, category: d.category, price_cents: d.price_cents },
+      }),
+    ),
+  );
 }
 
 /**
@@ -203,10 +251,11 @@ async function closeTrackedSessions(
 }
 
 test.afterEach(async ({ request }) => {
-  // Fast path: close this test's services + delete tracked seed ids (parallel).
-  // Full allowlist restore runs once in afterAll (covers UI-created Tortilla/Agua/Plato).
+  // Close this test's services + delete tracked seed ids, then allowlist-wipe so a
+  // hung/failed mid-file run cannot leave Cana/Croquetas-<timestamp> on the shared carta.
   await Promise.all([closeTrackedSessions(request, closeAfterTest), purgeTrackedMenu(request)]);
   closeAfterTest.clear();
+  await restoreDemoCarta(request);
 });
 
 test.afterAll(async () => {
@@ -221,22 +270,26 @@ test.afterAll(async () => {
   }
 });
 
-/** Close the seed's service and remove its carta items, so the shared tenant is left as found. */
+/** Close the seed's service. Never delete DEMO_DISHES; allowlist wipe handles junk. */
 async function cleanupSeed(request: Parameters<typeof adminLogin>[0], seed: Carta & { sessionId?: string }) {
   const headers = await apiHeaders(request);
   const jobs: Promise<unknown>[] = [];
   if (seed.sessionId) {
     jobs.push(request.fetch(`${api}/sessions/${seed.sessionId}/close`, { method: 'POST', headers, data: {} }));
   }
-  if (seed.platoId) {
-    trackedMenuIds.delete(seed.platoId);
-    jobs.push(request.fetch(`${api}/menu/${seed.platoId}`, { method: 'DELETE', headers }));
-  }
-  if (seed.bebidaId) {
-    trackedMenuIds.delete(seed.bebidaId);
-    jobs.push(request.fetch(`${api}/menu/${seed.bebidaId}`, { method: 'DELETE', headers }));
+  for (const [id, name] of [
+    [seed.platoId, seed.platoName],
+    [seed.bebidaId, seed.bebidaName],
+  ] as const) {
+    if (!id) continue;
+    trackedMenuIds.delete(id);
+    // Only delete leftover non-demo seeds (legacy timestamped names).
+    if (name && !DEMO_CARTA.has(name)) {
+      jobs.push(request.fetch(`${api}/menu/${id}`, { method: 'DELETE', headers }));
+    }
   }
   await Promise.all(jobs);
+  await restoreDemoCarta(request);
 }
 
 /** Log in as the docente (admin) on the Altius host and open the admin comandero page. */
@@ -391,6 +444,36 @@ async function waiterAddDraft(page: Page, itemName: string, note = '') {
   await expect(page.getByTestId('comandero-draft-line').nth(draftsBefore)).toBeVisible({ timeout: 8000 });
 }
 
+/** Station default path: select line(s) then batch advance (whole-row toggle). */
+async function stationAdvance(station: ReturnType<Page['getByTestId']>, count = 1) {
+  const rows = station.getByTestId('comandero-station-line');
+  await expect(rows.first()).toBeVisible({ timeout: 8000 });
+  const advance = station.getByTestId('comandero-advance-selected');
+  // Row taps only — ticket checkbox + Playwright click is flaky on controlled inputs
+  // (DOM checked can disagree with React selected, leaving Avanzar disabled).
+  for (let i = 0; i < count; i++) {
+    const row = rows.nth(i);
+    if ((await row.getAttribute('aria-selected')) !== 'true') {
+      await row.click({ position: { x: 40, y: 12 } });
+    }
+    await expect(row).toHaveAttribute('aria-selected', 'true', { timeout: 5000 });
+  }
+  // If a poll cleared selection, re-tap once before failing the enable wait.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await advance.isEnabled().catch(() => false)) break;
+    for (let i = 0; i < count; i++) {
+      const row = rows.nth(i);
+      if ((await row.getAttribute('aria-selected')) !== 'true') {
+        await row.click({ position: { x: 40, y: 12 } });
+        await expect(row).toHaveAttribute('aria-selected', 'true', { timeout: 5000 });
+      }
+    }
+    await expect(advance).toBeEnabled({ timeout: 3000 }).catch(() => undefined);
+  }
+  await expect(advance).toBeEnabled({ timeout: 5000 });
+  await advance.click();
+}
+
 // ---------------------------------------------------------------------------
 
 test.describe('KL-US-037 carta del aula + snapshot inmutable', () => {
@@ -516,9 +599,9 @@ test.describe('KL-US-040 colas de estacion y transiciones', () => {
     await page.getByTestId('comandero-tab-cocina').click();
     const cocina = page.getByTestId('comandero-station-cocina');
     await expect(cocina.getByText(rx(seed.platoName))).toBeVisible({ timeout: 8000 });
-    await cocina.getByTestId('comandero-advance-line').first().click();
+    await stationAdvance(cocina);
     await expect(cocina.getByText(/En preparaci/i)).toBeVisible({ timeout: 8000 });
-    await cocina.getByTestId('comandero-advance-line').first().click();
+    await stationAdvance(cocina);
     // Once 'listo' it leaves the station queue.
     await expect(cocina.getByText(rx(seed.platoName))).toHaveCount(0, { timeout: 8000 });
   });
@@ -537,8 +620,8 @@ test.describe('KL-US-041 servir y cerrar cuenta', () => {
     // Advance in the kitchen to 'listo'.
     await page.getByTestId('comandero-tab-cocina').click();
     const cocina = page.getByTestId('comandero-station-cocina');
-    await cocina.getByTestId('comandero-advance-line').first().click();
-    await cocina.getByTestId('comandero-advance-line').first().click();
+    await stationAdvance(cocina);
+    await stationAdvance(cocina);
 
     // Serve + close from the waiter sheet.
     await page.getByTestId('comandero-tab-camarero').click();
@@ -925,9 +1008,9 @@ test.describe('Comandero 10.2 audit flows', () => {
       await page.getByTestId('comandero-tab-cocina').click();
       const cocina = page.getByTestId('comandero-station-cocina');
       await expect(cocina.getByText(rx(seed.platoName))).toBeVisible({ timeout: 8000 });
-      await cocina.getByTestId('comandero-advance-line').first().click();
+      await stationAdvance(cocina);
       await expect(cocina.getByText(/En preparaci/i)).toBeVisible({ timeout: 8000 });
-      await cocina.getByTestId('comandero-advance-line').first().click();
+      await stationAdvance(cocina);
       await expect(cocina.getByText(rx(seed.platoName))).toHaveCount(0, { timeout: 8000 });
 
       await page.getByTestId('comandero-tab-camarero').click();
@@ -1018,25 +1101,28 @@ test.describe('Comandero 10.2 audit flows', () => {
 test.describe('Comandero 10.2 product asks', () => {
   test.describe.configure({ timeout: 120000 });
 
-  test('QA camarero borrador quita o envia todo', async ({ page, request }) => {
+  test('QA camarero borrador quita o envia seleccionados', async ({ page, request }) => {
     const seed = await seedSession(request, `dr-${Date.now()}`);
     try {
       await openPortal(page, seed.sessionLabel, 'camarero');
       await waiterAddDraft(page, seed.platoName, 'sin gluten');
       await expect(page.getByTestId('comandero-draft-line')).toHaveCount(1);
+      await expect(page.getByTestId('comandero-draft-select')).toHaveCount(1);
+      await expect(page.getByTestId('comandero-draft-batch')).toBeVisible();
       await expect(page.getByTestId('comandero-send-drafts')).toBeVisible();
       await expect(page.getByTestId('comandero-send-drafts-count')).toHaveText('1');
-      // No permanent Confirmar / Anular on draft rows.
+      // No permanent Confirmar / Anular / per-row Quitar on draft rows.
       await expect(page.getByTestId('comandero-void-line')).toHaveCount(0);
+      await expect(page.getByTestId('comandero-cancel-draft')).toHaveCount(0);
       await dismissWaiterSheet(page);
 
-      // Draft must not appear in cocina until Enviar todo.
+      // Draft must not appear in cocina until Enviar seleccionados.
       await page.getByTestId('comandero-tab-cocina').click();
       await expect(page.getByTestId('comandero-station-cocina').getByTestId('comandero-station-line')).toHaveCount(0);
 
       await page.getByTestId('comandero-tab-camarero').click();
       await openWaiterSheet(page);
-      await page.getByTestId('comandero-cancel-draft').click();
+      await page.getByTestId('comandero-remove-selected-drafts').click();
       await expect(page.getByTestId('comandero-draft-line')).toHaveCount(0, { timeout: 8000 });
 
       await waiterAddDraft(page, seed.platoName);
@@ -1091,19 +1177,14 @@ test.describe('Comandero 10.2 product asks', () => {
       const cocina = page.getByTestId('comandero-station-cocina');
       await expect(cocina.getByTestId('comandero-station-line')).toHaveCount(2, { timeout: 8000 });
 
-      const checks = cocina.getByTestId('comandero-station-line-select');
-      await checks.nth(0).check();
-      await checks.nth(1).check();
+      // Whole-row tap toggles selection (not just the checkbox hit target).
+      await cocina.getByTestId('comandero-station-line').nth(0).click();
+      await cocina.getByTestId('comandero-station-line').nth(1).click();
       await cocina.getByTestId('comandero-advance-selected').click();
       await expect(cocina.getByText(/En preparaci/i).first()).toBeVisible({ timeout: 8000 });
 
-      // Both still selected-or refreshed; advance again to listo (bulk).
-      const checks2 = cocina.getByTestId('comandero-station-line-select');
-      if ((await checks2.count()) >= 2) {
-        await checks2.nth(0).check();
-        await checks2.nth(1).check();
-        await cocina.getByTestId('comandero-advance-selected').click();
-      }
+      // Advance again to listo (bulk) via row taps.
+      await stationAdvance(cocina, 2);
       await expect(cocina.getByTestId('comandero-station-line')).toHaveCount(0, { timeout: 8000 });
     } finally {
       await cleanupSeed(request, seed);
@@ -1144,13 +1225,13 @@ test.describe('Comandero 10.2 product asks', () => {
 
       await page.getByTestId('comandero-tab-cocina').click();
       const cocina = page.getByTestId('comandero-station-cocina');
-      await cocina.getByTestId('comandero-advance-line').first().click();
-      await cocina.getByTestId('comandero-advance-line').first().click();
+      await stationAdvance(cocina);
+      await stationAdvance(cocina);
 
       await page.getByTestId('comandero-tab-barra').click();
       const barra = page.getByTestId('comandero-station-barra');
-      await barra.getByTestId('comandero-advance-line').first().click();
-      await barra.getByTestId('comandero-advance-line').first().click();
+      await stationAdvance(barra);
+      await stationAdvance(barra);
 
       await page.getByTestId('comandero-tab-camarero').click();
       await openWaiterSheet(page);
@@ -1179,7 +1260,8 @@ test.describe('Comandero 10.2 product asks', () => {
       await expect(summary.getByTestId('comandero-summary-cocina')).toBeVisible();
       await expect(summary.getByTestId('comandero-summary-barra')).toBeVisible();
       await expect(summary.getByTestId('comandero-summary-camarero')).toBeVisible();
-      await expect(summary.getByTestId('comandero-summary-recaudacion')).toContainText(/8[,.]50|€/);
+      // DEMO Merluza (16,50) + Caña (2,50) — seed reuses aula carta, no timestamped junk.
+      await expect(summary.getByTestId('comandero-summary-recaudacion')).toContainText(/19[,.]00|€/);
     } finally {
       await cleanupSeed(request, seed);
     }

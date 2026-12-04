@@ -2721,7 +2721,10 @@
         "liveHint": "Cola en vivo",
         "selected": "{n} seleccionadas",
         "advanceSelected": "Avanzar {n}",
-        "selectLine": "Seleccionar {name}"
+        "selectLine": "Seleccionar {name}",
+        "selectTicket": "Seleccionar {table}",
+        "selectToAdvance": "Selecciona líneas para avanzar",
+        "batchHint": "Selecciona · avanza en lote"
       },
       "waiter": {
         "loading": "Cargando sala…",
@@ -2737,6 +2740,11 @@
         "cancelDraft": "Quitar",
         "removeDraft": "Quitar",
         "sendDrafts": "Enviar todo",
+        "sendSelected": "Enviar seleccionados",
+        "removeSelected": "Quitar seleccionados ({n})",
+        "draftSelected": "{n} pendientes seleccionados",
+        "selectAllDrafts": "Seleccionar todo",
+        "selectDraft": "Seleccionar {name}",
         "lineActions": "Más acciones",
         "voidLine": "Anular…",
         "voidReasonPrompt": "Motivo de la anulación",

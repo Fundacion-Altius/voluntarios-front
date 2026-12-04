@@ -2721,7 +2721,10 @@
         "liveHint": "Live queue",
         "selected": "{n} selected",
         "advanceSelected": "Advance {n}",
-        "selectLine": "Select {name}"
+        "selectLine": "Select {name}",
+        "selectTicket": "Select {table}",
+        "selectToAdvance": "Select lines to advance",
+        "batchHint": "Select · advance in batch"
       },
       "waiter": {
         "loading": "Loading floor…",
@@ -2737,6 +2740,11 @@
         "cancelDraft": "Remove",
         "removeDraft": "Remove",
         "sendDrafts": "Send all",
+        "sendSelected": "Send selected",
+        "removeSelected": "Remove selected ({n})",
+        "draftSelected": "{n} pending selected",
+        "selectAllDrafts": "Select all",
+        "selectDraft": "Select {name}",
         "lineActions": "More actions",
         "voidLine": "Void…",
         "voidReasonPrompt": "Reason for voiding",
