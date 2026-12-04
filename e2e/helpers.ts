@@ -1,8 +1,12 @@
+import dns from 'node:dns';
 import { request as playwrightRequest, type Page } from '@playwright/test';
 import { test, expect } from '@playwright/test';
 
-export const BACKEND_URL = 'http://localhost:3001';
-export const FRONTEND_URL = 'http://localhost:3000';
+// Tenant hosts resolve ::1 first on Omarchy; Next listens IPv4-only.
+dns.setDefaultResultOrder('ipv4first');
+
+export const BACKEND_URL = 'http://127.0.0.1:3001';
+export const FRONTEND_URL = 'http://127.0.0.1:3000';
 
 export function randomId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;

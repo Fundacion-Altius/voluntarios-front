@@ -77,30 +77,51 @@ const DEMO_CARTA = new Set([
   'Refresco de limón',
 ]);
 
+/** Menu rows created by API seed — purged in afterEach (parallel) instead of a full carta scan. */
+const trackedMenuIds = new Set<string>();
+
+function trackMenuId(id: string | undefined) {
+  if (id) trackedMenuIds.add(id);
+}
+
 /** Create one uniquely-named plato (6,00) and bebida (2,50) for unambiguous session tiles. */
 async function seedCarta(request: Parameters<typeof adminLogin>[0], tag: string): Promise<Carta> {
   const headers = await apiHeaders(request);
   const platoName = `Croquetas ${tag}`;
   const bebidaName = `Cana ${tag}`;
-  const plato = await (
-    await request.fetch(`${api}/menu`, { method: 'POST', headers, data: { name: platoName, category: 'plato', price_cents: 600 } })
-  ).json();
-  const bebida = await (
-    await request.fetch(`${api}/menu`, { method: 'POST', headers, data: { name: bebidaName, category: 'bebida', price_cents: 250 } })
-  ).json();
+  const [platoRes, bebidaRes] = await Promise.all([
+    request.fetch(`${api}/menu`, { method: 'POST', headers, data: { name: platoName, category: 'plato', price_cents: 600 } }),
+    request.fetch(`${api}/menu`, { method: 'POST', headers, data: { name: bebidaName, category: 'bebida', price_cents: 250 } }),
+  ]);
+  const plato = await platoRes.json();
+  const bebida = await bebidaRes.json();
+  if (!platoRes.ok() || !plato?.id || !bebidaRes.ok() || !bebida?.id) {
+    throw new Error(`seedCarta failed plato=${platoRes.status()} bebida=${bebidaRes.status()}`);
+  }
+  trackMenuId(plato.id);
+  trackMenuId(bebida.id);
   return { platoId: plato.id, bebidaId: bebida.id, platoName, bebidaName };
 }
 
-/** Delete every classroom menu row that is not a DEMO_DISHES name. */
+/** Delete tracked seed ids (fast path). */
+async function purgeTrackedMenu(request: Parameters<typeof adminLogin>[0]) {
+  if (trackedMenuIds.size === 0) return;
+  const headers = await apiHeaders(request);
+  const ids = [...trackedMenuIds];
+  trackedMenuIds.clear();
+  await Promise.all(ids.map((id) => request.fetch(`${api}/menu/${id}`, { method: 'DELETE', headers })));
+}
+
+/** Delete every classroom menu row that is not a DEMO_DISHES name (afterAll / UI leftovers). */
 async function restoreDemoCarta(request: Parameters<typeof adminLogin>[0]) {
   const headers = await apiHeaders(request);
   const menu = await (await request.fetch(`${api}/menu`, { headers })).json();
   if (!Array.isArray(menu)) return;
-  for (const item of menu) {
-    if (!item?.id || typeof item.name !== 'string') continue;
-    if (DEMO_CARTA.has(item.name)) continue;
-    await request.fetch(`${api}/menu/${item.id}`, { method: 'DELETE', headers });
-  }
+  const junk = menu.filter(
+    (item: { id?: string; name?: string }) => item?.id && typeof item.name === 'string' && !DEMO_CARTA.has(item.name),
+  );
+  if (junk.length === 0) return;
+  await Promise.all(junk.map((item: { id: string }) => request.fetch(`${api}/menu/${item.id}`, { method: 'DELETE', headers })));
 }
 
 /**
@@ -165,16 +186,22 @@ async function closeTrackedSessions(
   const headers = await apiHeaders(request);
   const listed = await (await request.fetch(`${api}/sessions`, { headers })).json();
   if (!Array.isArray(listed)) return;
-  for (const session of listed) {
-    if (!session?.id || typeof session.label !== 'string' || !labels.has(session.label)) continue;
-    await request.fetch(`${api}/sessions/${session.id}/close`, { method: 'POST', headers, data: {} });
-  }
+  const toClose = listed.filter(
+    (session: { id?: string; label?: string }) =>
+      session?.id && typeof session.label === 'string' && labels.has(session.label),
+  );
+  await Promise.all(
+    toClose.map((session: { id: string }) =>
+      request.fetch(`${api}/sessions/${session.id}/close`, { method: 'POST', headers, data: {} }),
+    ),
+  );
 }
 
 test.afterEach(async ({ request }) => {
-  await closeTrackedSessions(request, closeAfterTest);
+  // Fast path: close this test's services + delete tracked seed ids (parallel).
+  // Full allowlist restore runs once in afterAll (covers UI-created Tortilla/Agua/Plato).
+  await Promise.all([closeTrackedSessions(request, closeAfterTest), purgeTrackedMenu(request)]);
   closeAfterTest.clear();
-  await restoreDemoCarta(request);
 });
 
 test.afterAll(async () => {
@@ -184,6 +211,7 @@ test.afterAll(async () => {
     await restoreDemoCarta(request);
   } finally {
     heldSessionLabels.clear();
+    trackedMenuIds.clear();
     await request.dispose();
   }
 });
@@ -191,22 +219,32 @@ test.afterAll(async () => {
 /** Close the seed's service and remove its carta items, so the shared tenant is left as found. */
 async function cleanupSeed(request: Parameters<typeof adminLogin>[0], seed: Carta & { sessionId?: string }) {
   const headers = await apiHeaders(request);
-  if (seed.sessionId) await request.fetch(`${api}/sessions/${seed.sessionId}/close`, { method: 'POST', headers, data: {} });
-  await request.fetch(`${api}/menu/${seed.platoId}`, { method: 'DELETE', headers });
-  await request.fetch(`${api}/menu/${seed.bebidaId}`, { method: 'DELETE', headers });
+  const jobs: Promise<unknown>[] = [];
+  if (seed.sessionId) {
+    jobs.push(request.fetch(`${api}/sessions/${seed.sessionId}/close`, { method: 'POST', headers, data: {} }));
+  }
+  if (seed.platoId) {
+    trackedMenuIds.delete(seed.platoId);
+    jobs.push(request.fetch(`${api}/menu/${seed.platoId}`, { method: 'DELETE', headers }));
+  }
+  if (seed.bebidaId) {
+    trackedMenuIds.delete(seed.bebidaId);
+    jobs.push(request.fetch(`${api}/menu/${seed.bebidaId}`, { method: 'DELETE', headers }));
+  }
+  await Promise.all(jobs);
 }
 
 /** Log in as the docente (admin) on the Altius host and open the admin comandero page. */
 async function openAdmin(page: Page) {
   await loginAsBrowserOnHost(page, ALTIUS_ORIGIN, ADMIN.email, ADMIN.password);
-  await page.goto(`${ALTIUS_ORIGIN}/es/admin/comandero`, { waitUntil: 'load' });
-  await page.getByTestId('comandero-admin').waitFor({ timeout: 15000 });
+  await page.goto(`${ALTIUS_ORIGIN}/es/admin/comandero`, { waitUntil: 'domcontentloaded' });
+  await page.getByTestId('comandero-admin').waitFor({ timeout: 10000 });
 }
 
 /** Docente stepper: Carta is the default; Abrir servicio holds the start-session form. */
 async function goAdminAbrir(page: Page) {
   await page.getByTestId('comandero-step-abrir').click();
-  await page.getByTestId('comandero-session-label').waitFor({ timeout: 15000 });
+  await page.getByTestId('comandero-session-label').waitFor({ timeout: 8000 });
 }
 
 /**
@@ -215,8 +253,8 @@ async function goAdminAbrir(page: Page) {
  */
 async function openPortal(page: Page, sessionLabel: string, tab: 'camarero' | 'cocina' | 'barra') {
   await loginAsBrowserOnHost(page, ALTIUS_ORIGIN, STUDENT.email, STUDENT.password);
-  await page.goto(`${ALTIUS_ORIGIN}/es/portal/comandero`, { waitUntil: 'load' });
-  await page.getByTestId('comandero-portal').waitFor({ timeout: 15000 });
+  await page.goto(`${ALTIUS_ORIGIN}/es/portal/comandero`, { waitUntil: 'domcontentloaded' });
+  await page.getByTestId('comandero-portal').waitFor({ timeout: 10000 });
   await page.getByTestId('comandero-portal-session-option').filter({ hasText: rx(sessionLabel) }).click();
   await page.getByTestId(`comandero-tab-${tab}`).click();
 }
@@ -260,7 +298,7 @@ async function expectMenuRow(page: Page, itemName: string, station?: RegExp | st
       break;
     }
   }
-  await expect(row(), `menu row "${itemName}" not found across pages`).toHaveCount(1, { timeout: 15000 });
+  await expect(row(), `menu row "${itemName}" not found across pages`).toHaveCount(1, { timeout: 8000 });
 }
 
 /**
@@ -285,7 +323,7 @@ async function dismissWaiterSheet(page: Page) {
 }
 
 async function openWaiterSheet(page: Page) {
-  await page.getByTestId('comandero-waiter-table').first().waitFor({ timeout: 15000 });
+  await page.getByTestId('comandero-waiter-table').first().waitFor({ timeout: 8000 });
   if (await page.getByTestId('comandero-waiter-sheet-body').isVisible().catch(() => false)) return;
   const openBtn = page.getByTestId('comandero-open-order').first();
   if (await openBtn.isVisible().catch(() => false)) {
@@ -294,7 +332,7 @@ async function openWaiterSheet(page: Page) {
     // Occupied mesa: the table card itself reopens the sheet (Abrir is hidden).
     await page.getByTestId('comandero-waiter-open-sheet').first().click();
   }
-  await expect(page.getByTestId('comandero-waiter-sheet-body')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('comandero-waiter-sheet-body')).toBeVisible({ timeout: 8000 });
 }
 
 async function waiterAddLine(page: Page, itemName: string, note: string) {
@@ -313,7 +351,7 @@ async function waiterAddLine(page: Page, itemName: string, note: string) {
 // ---------------------------------------------------------------------------
 
 test.describe('KL-US-037 carta del aula + snapshot inmutable', () => {
-  test.describe.configure({ timeout: 120000 });
+  test.describe.configure({ timeout: 60000 });
   const tag = `s37-${Date.now()}`;
 
   test('docente crea carta por UI; plato va a cocina, bebida a barra', async ({ page }) => {
@@ -343,7 +381,7 @@ test.describe('KL-US-037 carta del aula + snapshot inmutable', () => {
 });
 
 test.describe('KL-US-038 mesas y apertura de comanda', () => {
-  test.describe.configure({ timeout: 120000 });
+  test.describe.configure({ timeout: 60000 });
   const tag = `s38-${Date.now()}`;
 
   test('camarero abre comanda, anade plato; Abrir desaparece (2a abierta bloqueada en UI)', async ({ page, request }) => {
@@ -352,12 +390,12 @@ test.describe('KL-US-038 mesas y apertura de comanda', () => {
     try {
       await openPortal(page, seed.sessionLabel, 'camarero');
       const table = page.getByTestId('comandero-waiter-table').first();
-      await table.waitFor({ timeout: 15000 });
+      await table.waitFor({ timeout: 8000 });
 
       // Open the free table.
       await page.getByTestId('comandero-open-order').first().click();
-      await expect(page.getByTestId('comandero-waiter-sheet')).toBeVisible({ timeout: 15000 });
-      await expect(page.getByTestId('comandero-item-select')).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId('comandero-waiter-sheet')).toBeVisible({ timeout: 8000 });
+      await expect(page.getByTestId('comandero-item-select')).toBeVisible({ timeout: 8000 });
 
       // Place an order line in the sheet.
       await page.getByTestId('comandero-menu-tile').filter({ hasText: seed.platoName }).click();
@@ -384,7 +422,7 @@ test.describe('KL-US-038 mesas y apertura de comanda', () => {
 });
 
 test.describe('KL-US-039 anadir items y ruteo cocina/barra', () => {
-  test.describe.configure({ timeout: 120000 });
+  test.describe.configure({ timeout: 60000 });
   const tag = `s39-${Date.now()}`;
 
   test('anadir plato (cocina) y bebida (barra); llegan a cada cola', async ({ page, request }) => {
@@ -393,22 +431,22 @@ test.describe('KL-US-039 anadir items y ruteo cocina/barra', () => {
 
     await openPortal(page, seed.sessionLabel, 'camarero');
     await waiterAddLine(page, platoName, 'sin gluten');
-    await expect(page.getByText('sin gluten')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('sin gluten')).toBeVisible({ timeout: 8000 });
 
     await waiterAddLine(page, bebidaName, '');
     await dismissWaiterSheet(page);
 
     // Queues are per-session: kitchen shows the dish by name, bar shows the drink by name.
     await page.getByTestId('comandero-tab-cocina').click();
-    await expect(page.getByTestId('comandero-station-cocina').getByText(platoName)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('comandero-station-cocina').getByText(platoName)).toBeVisible({ timeout: 8000 });
     await expect(page.getByTestId('comandero-station-cocina').getByText(bebidaName)).toHaveCount(0);
     await page.getByTestId('comandero-tab-barra').click();
-    await expect(page.getByTestId('comandero-station-barra').getByText(bebidaName)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('comandero-station-barra').getByText(bebidaName)).toBeVisible({ timeout: 8000 });
   });
 });
 
 test.describe('KL-US-040 colas de estacion y transiciones', () => {
-  test.describe.configure({ timeout: 120000 });
+  test.describe.configure({ timeout: 60000 });
   const tag = `s40-${Date.now()}`;
 
   test('cola de cocina excluye barra y avanza pedido -> en preparacion -> listo', async ({ page, request }) => {
@@ -421,22 +459,22 @@ test.describe('KL-US-040 colas de estacion y transiciones', () => {
 
     // Bar queue is empty (the only line is a dish).
     await page.getByTestId('comandero-tab-barra').click();
-    await expect(page.getByTestId('comandero-station-barra').getByText(/no hay comandas pendientes/i)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('comandero-station-barra').getByText(/no hay comandas pendientes/i)).toBeVisible({ timeout: 8000 });
 
     // Kitchen queue has exactly this session's dish; advance pedido -> en preparación -> listo.
     await page.getByTestId('comandero-tab-cocina').click();
     const cocina = page.getByTestId('comandero-station-cocina');
-    await expect(cocina.getByText(rx(seed.platoName))).toBeVisible({ timeout: 15000 });
+    await expect(cocina.getByText(rx(seed.platoName))).toBeVisible({ timeout: 8000 });
     await cocina.getByTestId('comandero-advance-line').first().click();
-    await expect(cocina.getByText(/En preparaci/i)).toBeVisible({ timeout: 15000 });
+    await expect(cocina.getByText(/En preparaci/i)).toBeVisible({ timeout: 8000 });
     await cocina.getByTestId('comandero-advance-line').first().click();
     // Once 'listo' it leaves the station queue.
-    await expect(cocina.getByText(rx(seed.platoName))).toHaveCount(0, { timeout: 15000 });
+    await expect(cocina.getByText(rx(seed.platoName))).toHaveCount(0, { timeout: 8000 });
   });
 });
 
 test.describe('KL-US-041 servir y cerrar cuenta', () => {
-  test.describe.configure({ timeout: 120000 });
+  test.describe.configure({ timeout: 60000 });
   const tag = `s41-${Date.now()}`;
 
   test('servir el listo y cerrar cuenta (subtotal, sin pago real)', async ({ page, request }) => {
@@ -457,12 +495,12 @@ test.describe('KL-US-041 servir y cerrar cuenta', () => {
     await page.getByTestId('comandero-serve-line').first().click();
     await page.getByTestId('comandero-close-bill').first().click();
     // Table shows "Libre" once the order is closed.
-    await expect(page.getByText('Libre').first()).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('Libre').first()).toBeVisible({ timeout: 8000 });
   });
 });
 
 test.describe('KL-US-042 nota de linea visible en estacion', () => {
-  test.describe.configure({ mode: 'serial', timeout: 120000 });
+  test.describe.configure({ mode: 'serial', timeout: 60000 });
   const tag = `s42-${Date.now()}`;
 
   test('la nota del camarero viaja a la cola de cocina', async ({ page, request }) => {
@@ -472,12 +510,12 @@ test.describe('KL-US-042 nota de linea visible en estacion', () => {
     await dismissWaiterSheet(page);
 
     await page.getByTestId('comandero-tab-cocina').click();
-    await expect(page.getByTestId('comandero-station-cocina').getByText('sin sal')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('comandero-station-cocina').getByText('sin sal')).toBeVisible({ timeout: 8000 });
   });
 });
 
 test.describe('KL-US-043 vista de sala del docente por polling + resumen', () => {
-  test.describe.configure({ mode: 'serial', timeout: 120000 });
+  test.describe.configure({ mode: 'serial', timeout: 60000 });
   const tag = `s43-${Date.now()}`;
   let sessionLabel = '';
 
@@ -492,21 +530,21 @@ test.describe('KL-US-043 vista de sala del docente por polling + resumen', () =>
     await page.getByTestId('comandero-item-name').fill(platoName);
     await page.getByTestId('comandero-item-price').fill('5');
     await page.getByTestId('comandero-item-add').click();
-    await page.getByTestId('comandero-menu-row').first().waitFor({ timeout: 15000 });
+    await page.getByTestId('comandero-menu-row').first().waitFor({ timeout: 8000 });
 
     await goAdminAbrir(page);
     await page.getByTestId('comandero-session-label').fill(sessionLabel);
     await page.getByTestId('comandero-session-start').click();
-    await page.getByTestId('comandero-table-label').waitFor({ timeout: 15000 });
+    await page.getByTestId('comandero-table-label').waitFor({ timeout: 8000 });
     await page.getByTestId('comandero-table-label').fill('Mesa 1');
     await page.getByTestId('comandero-table-add').click();
 
     // Floor (polling) shows the table.
-    await expect(page.getByTestId('comandero-floor-table').first()).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('comandero-floor-table').first()).toBeVisible({ timeout: 8000 });
 
     // Close the session -> summary block appears.
     await page.getByTestId('comandero-session-close').click();
-    await expect(page.getByTestId('comandero-session-summary')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('comandero-session-summary')).toBeVisible({ timeout: 8000 });
   });
 });
 
@@ -514,7 +552,7 @@ test.describe('KL-US-043 vista de sala del docente por polling + resumen', () =>
 // Non-Altius Host 403 + Altius menu availability → comanderoRolesApi / comanderoApi
 
 test.describe('Comandero edge cases (browser)', () => {
-  test.describe.configure({ timeout: 120000 });
+  test.describe.configure({ timeout: 60000 });
 
   test('el alumno entra por nombre, nunca ve el identificador, y se le avisa si el docente cierra el servicio', async ({ page, request }) => {
     const seed = await seedSession(request, `edge-${Date.now()}`);
@@ -529,7 +567,7 @@ test.describe('Comandero edge cases (browser)', () => {
     await request.fetch(`${api}/sessions/${seed.sessionId}/close`, { method: 'POST', headers, data: {} });
 
     // The next poll tells the student, instead of leaving a dead screen.
-    await expect(page.getByTestId('comandero-portal-closed')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('comandero-portal-closed')).toBeVisible({ timeout: 8000 });
     await expect(page.getByRole('heading', { name: 'Comandero' })).toBeVisible();
     await expect(page.getByTestId('comandero-open-order')).toHaveCount(0);
   });
@@ -547,7 +585,7 @@ test.describe('Comandero edge cases (browser)', () => {
 const money = (euros: string) => new RegExp(`${euros.replace('.', '[.,]')}\\s*€`);
 
 test.describe('Comandero redesign: primary course', () => {
-  test.describe.configure({ timeout: 120000 });
+  test.describe.configure({ timeout: 90000 });
 
   test('el camarero ve el total real de la mesa a medida que anade lineas (no 0,00)', async ({ page, request }) => {
     const seed = await seedSession(request, `tot-${Date.now()}`);
@@ -556,10 +594,10 @@ test.describe('Comandero redesign: primary course', () => {
       const table = page.getByTestId('comandero-waiter-table').first();
 
       await waiterAddLine(page, seed.platoName, '');
-      await expect(table).toContainText(money('6,00'), { timeout: 15000 });
+      await expect(table).toContainText(money('6,00'), { timeout: 8000 });
 
       await waiterAddLine(page, seed.bebidaName, '');
-      await expect(table).toContainText(money('8,50'), { timeout: 15000 });
+      await expect(table).toContainText(money('8,50'), { timeout: 8000 });
       await expect(table).not.toContainText(money('0,00'));
     } finally {
       await cleanupSeed(request, seed);
@@ -577,47 +615,89 @@ test.describe('Comandero redesign: primary course', () => {
       await goAdminAbrir(page);
       await page.getByTestId('comandero-session-label').fill(label);
       await page.getByTestId('comandero-session-start').click();
-      await page.getByTestId('comandero-table-label').waitFor({ timeout: 15000 });
+      await page.getByTestId('comandero-table-label').waitFor({ timeout: 8000 });
       await page.getByTestId('comandero-table-label').fill('Mesa 1');
       await page.getByTestId('comandero-table-add').click();
-      await expect(page.getByTestId('comandero-floor-table').first()).toBeVisible({ timeout: 15000 });
+      const tableCard = page.getByTestId('comandero-floor-table').filter({ hasText: 'Mesa 1' });
+      await expect(tableCard).toBeVisible({ timeout: 8000 });
 
-      // A student takes an order on that table (set up through the API; the teacher only watches).
+      // Student order via API (teacher only watches). Match snapshot by source id, not name alone.
       const headers = await apiHeaders(request);
       const open = await (await request.fetch(`${api}/sessions`, { headers })).json();
-      sessionId = open.find((s: { label: string }) => s.label === label).id;
-      const floor = await (await request.fetch(`${api}/sessions/${sessionId}/floor`, { headers })).json();
-      const snapshot = await (await request.fetch(`${api}/sessions/${sessionId}/snapshot`, { headers })).json();
-      const order = await (
-        await request.fetch(`${api}/tables/${floor.tables[0].table.id}/order`, { method: 'POST', headers, data: {} })
-      ).json();
-      for (const name of [carta.platoName, carta.bebidaName]) {
-        const item = snapshot.find((s: { name: string }) => s.name === name);
-        await request.fetch(`${api}/orders/${order.id}/lines`, { method: 'POST', headers, data: { snapshot_item_id: item.id } });
+      if (!Array.isArray(open)) throw new Error(`sessions list not array: ${JSON.stringify(open).slice(0, 200)}`);
+      const session = open.find((s: { label: string }) => s.label === label);
+      if (!session?.id) throw new Error(`session "${label}" missing from ${open.map((s: { label: string }) => s.label).join('|')}`);
+      sessionId = session.id;
+
+      const [floor, snapshot] = await Promise.all([
+        (await request.fetch(`${api}/sessions/${sessionId}/floor`, { headers })).json(),
+        (await request.fetch(`${api}/sessions/${sessionId}/snapshot`, { headers })).json(),
+      ]);
+      if (!floor?.tables?.[0]?.table?.id) throw new Error(`floor missing table: ${JSON.stringify(floor).slice(0, 300)}`);
+      if (!Array.isArray(snapshot)) throw new Error(`snapshot not array: ${JSON.stringify(snapshot).slice(0, 300)}`);
+
+      const snapPlato = snapshot.find(
+        (s: { source_item_id: string; name: string }) =>
+          s.source_item_id === carta.platoId || s.name === carta.platoName,
+      );
+      const snapBebida = snapshot.find(
+        (s: { source_item_id: string; name: string }) =>
+          s.source_item_id === carta.bebidaId || s.name === carta.bebidaName,
+      );
+      if (!snapPlato?.id || !snapBebida?.id) {
+        throw new Error(
+          `snapshot missing seed items plato=${carta.platoId} bebida=${carta.bebidaId} names=${snapshot.map((s: { name: string }) => s.name).join('|')}`,
+        );
       }
 
-      // The floor polls: the table shows its real total and a line per item.
-      const tableCard = page.getByTestId('comandero-floor-table').first();
-      await expect(tableCard).toContainText(money('8,50'), { timeout: 20000 });
+      const orderRes = await request.fetch(`${api}/tables/${floor.tables[0].table.id}/order`, {
+        method: 'POST',
+        headers,
+        data: {},
+      });
+      const order = await orderRes.json();
+      if (!orderRes.ok() || !order?.id) {
+        throw new Error(`open order failed status=${orderRes.status()} body=${JSON.stringify(order)}`);
+      }
+
+      // Sequential: concurrent addLine can race the order subtotal.
+      for (const snapId of [snapPlato.id, snapBebida.id]) {
+        const lineRes = await request.fetch(`${api}/orders/${order.id}/lines`, {
+          method: 'POST',
+          headers,
+          data: { snapshot_item_id: snapId },
+        });
+        if (!lineRes.ok()) throw new Error(`add line failed status=${lineRes.status()} snap=${snapId}`);
+      }
+
+      // Force one floor tick (testid is instant to probe); else wait one poll interval max.
+      if ((await page.getByTestId('comandero-floor-refresh').count()) > 0) {
+        await page.getByTestId('comandero-floor-refresh').click();
+      }
+      await expect(tableCard).toContainText(money('8,50'), { timeout: 6000 });
       await expect(tableCard).toContainText(carta.platoName);
       await expect(tableCard).toContainText(carta.bebidaName);
 
       await page.getByTestId('comandero-session-close').click();
-      await expect(page.getByTestId('comandero-session-summary')).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId('comandero-session-summary')).toBeVisible({ timeout: 8000 });
     } finally {
-      await cleanupSeed(request, { ...carta, sessionId });
+      try {
+        await cleanupSeed(request, { ...carta, sessionId });
+      } catch {
+        /* browser may already be closed on test timeout */
+      }
     }
   });
 });
 
 test.describe('Comandero redesign: exception course', () => {
-  test.describe.configure({ timeout: 120000 });
+  test.describe.configure({ timeout: 60000 });
 
   test('el alumno no ve los controles del docente: ni carta, ni arrancar o cerrar servicio, ni anadir mesas', async ({ page, request }) => {
     const seed = await seedSession(request, `rol-${Date.now()}`);
     try {
       await openPortal(page, seed.sessionLabel, 'camarero');
-      await expect(page.getByTestId('comandero-waiter-table').first()).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId('comandero-waiter-table').first()).toBeVisible({ timeout: 8000 });
 
       for (const teacherControl of [
         'comandero-item-add',
@@ -647,7 +727,7 @@ test.describe('Comandero redesign: exception course', () => {
         page.getByTestId('comandero-portal-session-option').filter({ hasText: rx(label) });
 
       // The open service is listed (so the list has loaded) and the closed one is not.
-      await expect(option(open.sessionLabel)).toHaveCount(1, { timeout: 15000 });
+      await expect(option(open.sessionLabel)).toHaveCount(1, { timeout: 8000 });
       await expect(option(closed.sessionLabel)).toHaveCount(0);
     } finally {
       await cleanupSeed(request, open);
@@ -661,7 +741,7 @@ test.describe('Comandero redesign: exception course', () => {
       await openPortal(page, seed.sessionLabel, 'camarero');
       await waiterAddLine(page, seed.platoName, '');
       const table = page.getByTestId('comandero-waiter-table').first();
-      await expect(table).toContainText(money('6,00'), { timeout: 15000 });
+      await expect(table).toContainText(money('6,00'), { timeout: 8000 });
 
       // Nothing is ready: no "Servir", and close stays disabled with the "falta servir" reason.
       await expect(page.getByTestId('comandero-serve-line')).toHaveCount(0);

@@ -50,7 +50,13 @@ export function SessionCard() {
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>{t('title')}</CardTitle>
         {sessionId && (
-          <Button variant="outline" size="icon" aria-label={t('refresh')} onClick={() => refresh()}>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t('refresh')}
+            data-testid="comandero-floor-refresh"
+            onClick={() => refresh()}
+          >
             <RefreshCw className="size-4" />
           </Button>
         )}
