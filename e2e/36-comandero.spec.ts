@@ -264,13 +264,21 @@ function rx(s: string): RegExp {
   return new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 }
 
+/** Station slug on `data-station` (locale-independent). */
+type MenuStation = 'cocina' | 'barra';
+
 /** Find a carta row by name, walking menu pagination (10 per page) if needed. */
-async function expectMenuRow(page: Page, itemName: string, station?: RegExp | string) {
+async function expectMenuRow(page: Page, itemName: string, station?: MenuStation) {
   const row = () => page.getByTestId('comandero-menu-row').filter({ hasText: itemName });
-  // New items land on the last page; wait there first before walking from the start.
+  const assertStation = async () => {
+    if (!station) return;
+    await expect(row().getByTestId('comandero-menu-row-station')).toHaveAttribute('data-station', station);
+  };
+
+  // New items jump to the last page; wait there first before walking from the start.
   try {
-    await expect(row()).toHaveCount(1, { timeout: 5000 });
-    if (station) await expect(row()).toContainText(station);
+    await expect(row()).toHaveCount(1, { timeout: 8000 });
+    await assertStation();
     return;
   } catch {
     /* walk pages below */
@@ -278,7 +286,7 @@ async function expectMenuRow(page: Page, itemName: string, station?: RegExp | st
   const prev = page.getByTestId('comandero-menu-prev');
   for (let guard = 0; guard < 20 && (await prev.count()) > 0 && !(await prev.isDisabled()); guard++) {
     try {
-      await prev.click({ timeout: 2000 });
+      await prev.click({ timeout: 1500 });
     } catch {
       break;
     }
@@ -286,19 +294,29 @@ async function expectMenuRow(page: Page, itemName: string, station?: RegExp | st
   for (let guard = 0; guard < 20; guard++) {
     if ((await row().count()) > 0) {
       await expect(row()).toHaveCount(1);
-      if (station) await expect(row()).toContainText(station);
+      await assertStation();
       return;
     }
     const next = page.getByTestId('comandero-menu-next');
     if ((await next.count()) === 0) break;
     if (await next.isDisabled()) break;
     try {
-      await next.click({ timeout: 2000 });
+      await next.click({ timeout: 1500 });
     } catch {
       break;
     }
   }
   await expect(row(), `menu row "${itemName}" not found across pages`).toHaveCount(1, { timeout: 8000 });
+  await assertStation();
+}
+
+/** Pick plato/bebida in the add form and wait until the trigger shows the choice. */
+async function selectMenuCategory(page: Page, category: 'plato' | 'bebida') {
+  await page.getByTestId('comandero-item-category').click();
+  await page.getByTestId(`comandero-item-category-${category}`).click();
+  await expect(page.getByTestId('comandero-item-category')).toContainText(
+    category === 'bebida' ? /bebida|drink|beguda/i : /plato|dish|plat/i,
+  );
 }
 
 /**
@@ -352,29 +370,37 @@ async function waiterAddLine(page: Page, itemName: string, note: string) {
 
 test.describe('KL-US-037 carta del aula + snapshot inmutable', () => {
   test.describe.configure({ timeout: 60000 });
-  const tag = `s37-${Date.now()}`;
 
-  test('docente crea carta por UI; plato va a cocina, bebida a barra', async ({ page }) => {
+  test('docente crea carta por UI; plato va a cocina, bebida a barra', async ({ page, request }) => {
     await openAdmin(page);
 
+    // Tag inside the test so retries / re-runs never collide on the shared tenant carta.
+    const tag = `s37-${Date.now()}`;
     const tortilla = `Tortilla ${tag}`;
     const agua = `Agua ${tag}`;
 
-    // The dev carta is shared per tenant, so assert this test's own rows by name
-    // (not a global count). Each row is <name | station | price | delete>.
-    // afterEach restoreDemoCarta removes these so the teacher carta stays DEMO_DISHES-only.
+    // Assert own rows by name (not a global count). afterAll allowlist restore clears leftovers.
     await page.getByTestId('comandero-item-name').fill(tortilla);
     await page.getByTestId('comandero-item-price').fill('6');
     await page.getByTestId('comandero-item-add').click();
-    await expectMenuRow(page, tortilla, 'Cocina');
+    await expectMenuRow(page, tortilla, 'cocina');
 
     await page.getByTestId('comandero-item-name').fill(agua);
     await page.getByTestId('comandero-item-price').fill('1.5');
-    // Select "bebida" so it routes to Barra (default is plato → Cocina).
-    await page.getByTestId('comandero-item-category').click();
-    await page.getByRole('option', { name: 'Bebida (barra)' }).click();
+    // Wait until the trigger shows bebida — a bare option click can race the submit.
+    await selectMenuCategory(page, 'bebida');
     await page.getByTestId('comandero-item-add').click();
-    await expectMenuRow(page, agua, 'Barra');
+    await expectMenuRow(page, agua, 'barra');
+
+    // Fast cleanup so the next test does not inherit UI junk (afterAll still allowlists).
+    const headers = await apiHeaders(request);
+    const menu = await (await request.fetch(`${api}/menu`, { headers })).json();
+    if (Array.isArray(menu)) {
+      const junk = menu.filter((item: { name?: string }) => item.name === tortilla || item.name === agua);
+      await Promise.all(
+        junk.map((item: { id: string }) => request.fetch(`${api}/menu/${item.id}`, { method: 'DELETE', headers })),
+      );
+    }
   });
 
   // Snapshot immutability after carta delete → comanderoApi "keeps the session snapshot…"
