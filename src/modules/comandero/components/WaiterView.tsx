@@ -1,9 +1,15 @@
 'use client';
 
-import { useState } from 'react';
-import { Loader2, Plus } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Loader2, MoreVertical, Plus, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -33,6 +39,10 @@ function tableHint(entry: FloorTable, t: ReturnType<typeof useTranslations>, tSt
   if (tone === 'cocina') return t('waiter.inKitchen');
   const first = entry.lines.find((l) => l.status !== 'servido');
   return first ? tStatus(first.status) : t('waiter.open');
+}
+
+function canVoidLine(status: OrderLine['status'], isDocente: boolean): boolean {
+  return canWaiterVoid(status) || (isDocente && canDocenteVoid(status));
 }
 
 export function WaiterView({ sessionId, isDocente = false }: { sessionId: string; isDocente?: boolean }) {
@@ -150,7 +160,7 @@ export function WaiterView({ sessionId, isDocente = false }: { sessionId: string
       >
         <SheetContent
           side="bottom"
-          className="max-h-[94vh] overflow-y-auto rounded-t-3xl p-4 sm:max-w-lg sm:rounded-t-3xl"
+          className="max-h-[94vh] overflow-y-auto rounded-t-3xl p-0 sm:max-w-lg sm:rounded-t-3xl"
           data-testid="comandero-waiter-sheet"
         >
           {selected?.open_order && (
@@ -163,6 +173,7 @@ export function WaiterView({ sessionId, isDocente = false }: { sessionId: string
               platos={platos}
               bebidas={bebidas}
               nextServe={nextServe}
+              drafts={drafts}
               canClose={canClose}
               pending={pending}
               euros={euros}
@@ -170,7 +181,15 @@ export function WaiterView({ sessionId, isDocente = false }: { sessionId: string
               tStatus={tStatus}
               isDocente={isDocente}
               onServe={(line) => void run(line.id, () => comanderoApi.serveLine(line.id))}
-              onConfirm={(line) => void run(`confirm-${line.id}`, () => comanderoApi.confirmLine(line.id))}
+              onSendDrafts={() =>
+                void run('send-drafts', async () => {
+                  for (const line of drafts) {
+                    const r = await comanderoApi.confirmLine(line.id);
+                    if (!r.success) return r;
+                  }
+                  return { success: true };
+                })
+              }
               onCancelDraft={(line) => void run(`cancel-${line.id}`, () => comanderoApi.cancelDraftLine(line.id))}
               onVoid={(line, reason) => void run(`void-${line.id}`, () => comanderoApi.voidLine(line.id, reason))}
               onAdd={async (item) => {
@@ -208,6 +227,7 @@ function TableSheet({
   platos,
   bebidas,
   nextServe,
+  drafts,
   canClose,
   pending,
   euros,
@@ -215,7 +235,7 @@ function TableSheet({
   tStatus,
   isDocente,
   onServe,
-  onConfirm,
+  onSendDrafts,
   onCancelDraft,
   onVoid,
   onAdd,
@@ -229,6 +249,7 @@ function TableSheet({
   platos: SessionMenuItem[];
   bebidas: SessionMenuItem[];
   nextServe: OrderLine | null;
+  drafts: OrderLine[];
   canClose: boolean;
   pending: string | null;
   euros: (cents: number) => string;
@@ -236,7 +257,7 @@ function TableSheet({
   tStatus: ReturnType<typeof useTranslations>;
   isDocente: boolean;
   onServe: (line: OrderLine) => void;
-  onConfirm: (line: OrderLine) => void;
+  onSendDrafts: () => void;
   onCancelDraft: (line: OrderLine) => void;
   onVoid: (line: OrderLine, reason: string) => void;
   onAdd: (item: SessionMenuItem) => void;
@@ -244,6 +265,8 @@ function TableSheet({
 }) {
   const items = menuTab === 'plato' ? platos : bebidas;
   const order = entry.open_order!;
+  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const askVoid = (line: OrderLine) => {
     const reason = window.prompt(t('waiter.voidReasonPrompt'));
@@ -253,141 +276,209 @@ function TableSheet({
     onVoid(line, trimmed);
   };
 
+  const clearLongPress = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
   return (
-    <div className="space-y-4 pb-6" data-testid="comandero-waiter-sheet-body">
-      <div className="mx-auto h-1.5 w-11 rounded-full bg-border" aria-hidden />
-      <SheetHeader className="space-y-1 text-left">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-sm text-muted-foreground">{t('waiter.sheetEyebrow')}</p>
-            <SheetTitle className="font-heading text-2xl">{entry.table.label}</SheetTitle>
-          </div>
-          <div className="text-right">
-            <p className="text-xs text-muted-foreground">{t('waiter.total')}</p>
-            <p className="font-heading text-2xl font-bold text-[#a87b22]">{euros(order.subtotal_cents)}</p>
-          </div>
-        </div>
-      </SheetHeader>
-
-      <ul className="grid gap-2">
-        {entry.lines.map((l) => (
-          <li
-            key={l.id}
-            data-testid={l.status === 'borrador' ? 'comandero-draft-line' : 'comandero-order-line'}
-            className="flex flex-col gap-2 rounded-xl bg-muted/60 px-3 py-2.5 text-sm"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="min-w-0 truncate">
-                <span className="font-semibold">{l.name}</span>
-                {l.note && <span className="text-muted-foreground"> · {l.note}</span>}
-                <span className="ml-2 text-muted-foreground">{euros(l.price_cents)}</span>
-              </span>
-              <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold', LINE_STATUS_PILL[l.status])}>
-                {l.status === 'en_preparacion' ? t('waiter.prepShort') : tStatus(l.status)}
-              </span>
+    <div className="flex min-h-0 flex-col" data-testid="comandero-waiter-sheet-body">
+      <div className="space-y-4 px-4 pb-4 pt-4">
+        <div className="mx-auto h-1.5 w-11 rounded-full bg-border" aria-hidden />
+        <SheetHeader className="space-y-1 text-left">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm text-muted-foreground">{t('waiter.sheetEyebrow')}</p>
+              <SheetTitle className="font-heading text-2xl">{entry.table.label}</SheetTitle>
             </div>
-            {l.status === 'borrador' && (
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  className="min-h-10 flex-1 rounded-lg"
-                  data-testid="comandero-confirm-line"
-                  disabled={pending === `confirm-${l.id}` || pending === `cancel-${l.id}`}
-                  onClick={() => onConfirm(l)}
-                >
-                  {t('waiter.confirmLine')}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="min-h-10 flex-1 rounded-lg"
-                  data-testid="comandero-cancel-draft"
-                  disabled={pending === `confirm-${l.id}` || pending === `cancel-${l.id}`}
-                  onClick={() => onCancelDraft(l)}
-                >
-                  {t('waiter.cancelDraft')}
-                </Button>
-              </div>
-            )}
-            {l.status === 'anulado' && l.void_reason && (
-              <p className="text-xs text-rose-700 dark:text-[#ff8aa0]" data-testid="comandero-void-reason">
-                {t('waiter.voidReasonLabel', { reason: l.void_reason })}
-              </p>
-            )}
-            {(canWaiterVoid(l.status) || (isDocente && canDocenteVoid(l.status))) && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="min-h-10 w-full rounded-lg border-rose-300 text-rose-800 dark:border-[#ff8aa0]/40 dark:text-[#ff8aa0]"
-                data-testid="comandero-void-line"
-                disabled={pending === `void-${l.id}`}
-                onClick={() => askVoid(l)}
-              >
-                {t('waiter.voidLine')}
-              </Button>
-            )}
-          </li>
-        ))}
-        {entry.lines.length === 0 && <li className="text-sm text-muted-foreground">{t('waiter.noLines')}</li>}
-      </ul>
-
-      {nextServe && (
-        <Button
-          className="min-h-14 w-full rounded-xl bg-[#e2bd7a] text-[#1a1408] hover:bg-[#d4ad68]"
-          data-testid="comandero-serve-line"
-          disabled={pending === nextServe.id}
-          onClick={() => onServe(nextServe)}
-        >
-          {t('waiter.serveNamed', { name: nextServe.name })}
-        </Button>
-      )}
-
-      <Tabs value={menuTab} onValueChange={(v) => setMenuTab(v as 'plato' | 'bebida')}>
-        <TabsList className="grid h-auto w-full grid-cols-2 rounded-xl bg-muted p-1">
-          <TabsTrigger value="plato" className="min-h-11 rounded-lg data-[state=active]:bg-card">
-            {t('waiter.dishes')}
-          </TabsTrigger>
-          <TabsTrigger value="bebida" className="min-h-11 rounded-lg data-[state=active]:bg-card">
-            {t('waiter.drinks')}
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value={menuTab} className="mt-3">
-          <div className="grid grid-cols-2 gap-2" data-testid="comandero-item-select">
-            {items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                data-testid="comandero-menu-tile"
-                className="flex min-h-16 flex-col rounded-xl border border-border bg-card p-2.5 text-left"
-                disabled={pending === order.id}
-                onClick={() => onAdd(item)}
-              >
-                <strong className="font-heading text-sm">{item.name}</strong>
-                <span className="text-xs text-muted-foreground">{t(`role.${item.station}`)}</span>
-                <span className="mt-auto text-sm font-bold text-[#a87b22]">{euros(item.price_cents)}</span>
-              </button>
-            ))}
+            <div className="text-right">
+              <p className="text-xs text-muted-foreground">{t('waiter.total')}</p>
+              <p className="font-heading text-2xl font-bold text-[#a87b22]">{euros(order.subtotal_cents)}</p>
+            </div>
           </div>
-        </TabsContent>
-      </Tabs>
+        </SheetHeader>
 
-      <Input
-        data-testid="comandero-line-note"
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        placeholder={t('waiter.notePlaceholder')}
-        className="min-h-11"
-      />
+        <ul className="grid gap-2">
+          {entry.lines.map((l) => {
+            const isDraft = l.status === 'borrador';
+            const isVoided = l.status === 'anulado';
+            const voidable = canVoidLine(l.status, isDocente);
+            return (
+              <li
+                key={l.id}
+                data-testid={isDraft ? 'comandero-draft-line' : 'comandero-order-line'}
+                data-status={l.status}
+                className={cn(
+                  'flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm',
+                  isDraft && 'border border-dashed border-border/80 bg-muted/40 text-muted-foreground',
+                  !isDraft && !isVoided && 'border border-transparent bg-card shadow-sm',
+                  isVoided && 'border border-transparent bg-muted/30 text-muted-foreground',
+                )}
+                onContextMenu={(e) => {
+                  if (!voidable) return;
+                  e.preventDefault();
+                  setMenuOpenId(l.id);
+                }}
+                onTouchStart={() => {
+                  if (!voidable) return;
+                  clearLongPress();
+                  longPressTimer.current = setTimeout(() => setMenuOpenId(l.id), 480);
+                }}
+                onTouchEnd={clearLongPress}
+                onTouchMove={clearLongPress}
+                onTouchCancel={clearLongPress}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={cn('min-w-0 truncate', isVoided && 'line-through')}>
+                      <span className={cn('font-semibold', isDraft && 'font-medium')}>{l.name}</span>
+                      {l.note && <span className="text-muted-foreground"> · {l.note}</span>}
+                      <span className="ml-2 text-muted-foreground">{euros(l.price_cents)}</span>
+                    </span>
+                    {!isDraft && (
+                      <span
+                        className={cn(
+                          'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold',
+                          LINE_STATUS_PILL[l.status],
+                          isVoided && 'opacity-80',
+                        )}
+                      >
+                        {l.status === 'en_preparacion' ? t('waiter.prepShort') : tStatus(l.status)}
+                      </span>
+                    )}
+                  </div>
+                  {isVoided && l.void_reason && (
+                    <p className="mt-1 text-xs text-rose-700 dark:text-[#ff8aa0]" data-testid="comandero-void-reason">
+                      {t('waiter.voidReasonLabel', { reason: l.void_reason })}
+                    </p>
+                  )}
+                </div>
 
-      <Button
-        variant="secondary"
-        className="min-h-12 w-full rounded-xl"
-        data-testid="comandero-close-bill"
-        disabled={!canClose || pending === `close-${order.id}`}
-        onClick={onCloseBill}
-      >
-        {canClose ? t('waiter.closeBill') : t('waiter.closeBlocked')}
-      </Button>
+                {isDraft && (
+                  <button
+                    type="button"
+                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                    data-testid="comandero-cancel-draft"
+                    aria-label={t('waiter.removeDraft')}
+                    disabled={pending === `cancel-${l.id}` || pending === 'send-drafts'}
+                    onClick={() => onCancelDraft(l)}
+                  >
+                    <X className="size-4" />
+                  </button>
+                )}
+
+                {voidable && (
+                  <DropdownMenu
+                    open={menuOpenId === l.id}
+                    onOpenChange={(open) => setMenuOpenId(open ? l.id : null)}
+                  >
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                        data-testid="comandero-line-menu"
+                        aria-label={t('waiter.lineActions')}
+                        disabled={pending === `void-${l.id}`}
+                      >
+                        <MoreVertical className="size-4" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        variant="destructive"
+                        data-testid="comandero-void-line"
+                        onSelect={() => askVoid(l)}
+                      >
+                        {t('waiter.voidLine')}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </li>
+            );
+          })}
+          {entry.lines.length === 0 && <li className="text-sm text-muted-foreground">{t('waiter.noLines')}</li>}
+        </ul>
+
+        {nextServe && (
+          <Button
+            className="min-h-14 w-full rounded-xl bg-[#e2bd7a] text-[#1a1408] hover:bg-[#d4ad68]"
+            data-testid="comandero-serve-line"
+            disabled={pending === nextServe.id}
+            onClick={() => onServe(nextServe)}
+          >
+            {t('waiter.serveNamed', { name: nextServe.name })}
+          </Button>
+        )}
+
+        <Tabs value={menuTab} onValueChange={(v) => setMenuTab(v as 'plato' | 'bebida')}>
+          <TabsList className="grid h-auto w-full grid-cols-2 rounded-xl bg-muted p-1">
+            <TabsTrigger value="plato" className="min-h-11 rounded-lg data-[state=active]:bg-card">
+              {t('waiter.dishes')}
+            </TabsTrigger>
+            <TabsTrigger value="bebida" className="min-h-11 rounded-lg data-[state=active]:bg-card">
+              {t('waiter.drinks')}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value={menuTab} className="mt-3">
+            <div className="grid grid-cols-2 gap-2" data-testid="comandero-item-select">
+              {items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-testid="comandero-menu-tile"
+                  className="flex min-h-16 flex-col rounded-xl border border-border bg-card p-2.5 text-left"
+                  disabled={pending === order.id}
+                  onClick={() => onAdd(item)}
+                >
+                  <strong className="font-heading text-sm">{item.name}</strong>
+                  <span className="text-xs text-muted-foreground">{t(`role.${item.station}`)}</span>
+                  <span className="mt-auto text-sm font-bold text-[#a87b22]">{euros(item.price_cents)}</span>
+                </button>
+              ))}
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        <Input
+          data-testid="comandero-line-note"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder={t('waiter.notePlaceholder')}
+          className="min-h-11"
+        />
+
+        <Button
+          variant="secondary"
+          className="min-h-12 w-full rounded-xl"
+          data-testid="comandero-close-bill"
+          disabled={!canClose || pending === `close-${order.id}`}
+          onClick={onCloseBill}
+        >
+          {canClose ? t('waiter.closeBill') : t('waiter.closeBlocked')}
+        </Button>
+      </div>
+
+      {drafts.length > 0 && (
+        <div className="sticky bottom-0 z-10 border-t border-border/80 bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+          <Button
+            className="relative min-h-12 w-full rounded-xl"
+            data-testid="comandero-send-drafts"
+            disabled={pending === 'send-drafts'}
+            onClick={onSendDrafts}
+          >
+            {t('waiter.sendDrafts')}
+            <span
+              className="ml-2 inline-flex min-w-6 items-center justify-center rounded-full bg-background/20 px-1.5 text-xs font-bold"
+              data-testid="comandero-send-drafts-count"
+            >
+              {drafts.length}
+            </span>
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

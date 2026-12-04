@@ -370,11 +370,10 @@ async function waiterAddLine(page: Page, itemName: string, note: string) {
   }
   const draftsBefore = await page.getByTestId('comandero-draft-line').count();
   await tile().click();
-  // Lines stay draft until confirmed — only then do they reach cocina/barra.
-  const draft = page.getByTestId('comandero-draft-line').nth(draftsBefore);
-  await expect(draft).toBeVisible({ timeout: 8000 });
-  await draft.getByTestId('comandero-confirm-line').click();
-  await expect(page.getByTestId('comandero-draft-line')).toHaveCount(draftsBefore, { timeout: 8000 });
+  // Lines stay draft until Enviar todo — only then do they reach cocina/barra.
+  await expect(page.getByTestId('comandero-draft-line').nth(draftsBefore)).toBeVisible({ timeout: 8000 });
+  await page.getByTestId('comandero-send-drafts').click();
+  await expect(page.getByTestId('comandero-draft-line')).toHaveCount(0, { timeout: 8000 });
 }
 
 async function waiterAddDraft(page: Page, itemName: string, note = '') {
@@ -1019,15 +1018,19 @@ test.describe('Comandero 10.2 audit flows', () => {
 test.describe('Comandero 10.2 product asks', () => {
   test.describe.configure({ timeout: 120000 });
 
-  test('QA camarero borrador confirma o cancela por linea', async ({ page, request }) => {
+  test('QA camarero borrador quita o envia todo', async ({ page, request }) => {
     const seed = await seedSession(request, `dr-${Date.now()}`);
     try {
       await openPortal(page, seed.sessionLabel, 'camarero');
       await waiterAddDraft(page, seed.platoName, 'sin gluten');
       await expect(page.getByTestId('comandero-draft-line')).toHaveCount(1);
+      await expect(page.getByTestId('comandero-send-drafts')).toBeVisible();
+      await expect(page.getByTestId('comandero-send-drafts-count')).toHaveText('1');
+      // No permanent Confirmar / Anular on draft rows.
+      await expect(page.getByTestId('comandero-void-line')).toHaveCount(0);
       await dismissWaiterSheet(page);
 
-      // Draft must not appear in cocina until confirmed.
+      // Draft must not appear in cocina until Enviar todo.
       await page.getByTestId('comandero-tab-cocina').click();
       await expect(page.getByTestId('comandero-station-cocina').getByTestId('comandero-station-line')).toHaveCount(0);
 
@@ -1037,7 +1040,7 @@ test.describe('Comandero 10.2 product asks', () => {
       await expect(page.getByTestId('comandero-draft-line')).toHaveCount(0, { timeout: 8000 });
 
       await waiterAddDraft(page, seed.platoName);
-      await page.getByTestId('comandero-confirm-line').click();
+      await page.getByTestId('comandero-send-drafts').click();
       await expect(page.getByTestId('comandero-draft-line')).toHaveCount(0, { timeout: 8000 });
       await dismissWaiterSheet(page);
 
@@ -1055,9 +1058,12 @@ test.describe('Comandero 10.2 product asks', () => {
     try {
       await openPortal(page, seed.sessionLabel, 'camarero');
       await waiterAddLine(page, seed.platoName, '');
+      // Void stays behind overflow — never a permanent row button.
+      await expect(page.getByTestId('comandero-void-line')).toHaveCount(0);
       page.once('dialog', async (dialog) => {
         await dialog.accept('cliente cambió de opinión');
       });
+      await page.getByTestId('comandero-line-menu').click();
       await page.getByTestId('comandero-void-line').click();
       await expect(page.getByTestId('comandero-void-reason')).toContainText(/cliente cambió/i, { timeout: 8000 });
       await dismissWaiterSheet(page);

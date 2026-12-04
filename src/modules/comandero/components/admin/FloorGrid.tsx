@@ -1,8 +1,15 @@
 'use client';
 
+import { useRef, useState } from 'react';
+import { MoreVertical } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { canDocenteVoid, canWaiterVoid, floorTone, readyLines } from '@/modules/comandero/floorStatus';
 import { FLOOR_TONE_CLASS, FLOOR_TONE_HINT, FLOOR_TONE_TITLE } from '@/modules/comandero/floorToneStyles';
 import { formatMoney } from '@/modules/comandero/money';
@@ -42,6 +49,8 @@ function FloorTableCard({
   const locale = useLocale();
   const { table, open_order, lines } = entry;
   const tone = floorTone(entry);
+  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const askVoid = (line: OrderLine) => {
     if (!onVoidLine) return;
@@ -50,6 +59,13 @@ function FloorTableCard({
     const trimmed = reason.trim();
     if (!trimmed) return;
     onVoidLine(line, trimmed);
+  };
+
+  const clearLongPress = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
   };
 
   return (
@@ -69,31 +85,70 @@ function FloorTableCard({
       </div>
       <div className="mt-3 space-y-1">
         {lines.length === 0 ? <p className="text-xs text-muted-foreground">{t('noLines')}</p> : null}
-        {lines.map((l) => (
-          <div key={l.id} className="flex flex-col gap-1 text-sm">
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate">
+        {lines.map((l) => {
+          const isDraft = l.status === 'borrador';
+          const isVoided = l.status === 'anulado';
+          const voidable = Boolean(onVoidLine && (canWaiterVoid(l.status) || canDocenteVoid(l.status)));
+          return (
+            <div
+              key={l.id}
+              data-status={l.status}
+              className={cn(
+                'flex items-center gap-1 rounded-lg px-1.5 py-1 text-sm',
+                isDraft && 'border border-dashed border-border/70 bg-muted/30 text-muted-foreground',
+                isVoided && 'text-muted-foreground',
+              )}
+              onContextMenu={(e) => {
+                if (!voidable) return;
+                e.preventDefault();
+                setMenuOpenId(l.id);
+              }}
+              onTouchStart={() => {
+                if (!voidable) return;
+                clearLongPress();
+                longPressTimer.current = setTimeout(() => setMenuOpenId(l.id), 480);
+              }}
+              onTouchEnd={clearLongPress}
+              onTouchMove={clearLongPress}
+              onTouchCancel={clearLongPress}
+            >
+              <span className={cn('min-w-0 flex-1 truncate', isVoided && 'line-through')}>
                 {l.name}
                 {l.note && <span className="text-muted-foreground"> · {l.note}</span>}
-                {l.status === 'anulado' && l.void_reason && (
+                {isVoided && l.void_reason && (
                   <span className="text-rose-700 dark:text-[#ff8aa0]"> · {l.void_reason}</span>
                 )}
               </span>
-              <Badge variant={LINE_VARIANT[l.status]}>{tStatus(l.status)}</Badge>
+              {!isDraft && <Badge variant={LINE_VARIANT[l.status]}>{tStatus(l.status)}</Badge>}
+              {voidable && (
+                <DropdownMenu
+                  open={menuOpenId === l.id}
+                  onOpenChange={(open) => setMenuOpenId(open ? l.id : null)}
+                >
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                      data-testid="comandero-floor-line-menu"
+                      aria-label={tPortal('waiter.lineActions')}
+                    >
+                      <MoreVertical className="size-3.5" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      variant="destructive"
+                      data-testid="comandero-floor-void-line"
+                      onSelect={() => askVoid(l)}
+                    >
+                      {tPortal('waiter.voidLine')}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
-            {onVoidLine && (canWaiterVoid(l.status) || canDocenteVoid(l.status)) && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="min-h-9 w-full rounded-lg border-rose-300 text-rose-800"
-                data-testid="comandero-floor-void-line"
-                onClick={() => askVoid(l)}
-              >
-                {tPortal('waiter.voidLine')}
-              </Button>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
