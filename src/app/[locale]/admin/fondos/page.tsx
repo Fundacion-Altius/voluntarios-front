@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { fundOpportunityApi, type CallSyncResult, type FundOpportunity } from '@/lib/api/fundOpportunityApi';
 import { Link } from '@/i18n/navigation';
+import { AccessGate, accessStatusOf, type AccessStatus } from '@/components/admin/AccessGate';
+import { ApplyDialog } from './ApplyDialog';
 import { Search, Filter, AlertTriangle, ExternalLink, RefreshCw } from 'lucide-react';
 
 const TYPE_LABELS: Record<string, string> = {
@@ -45,6 +47,9 @@ export default function FondosPage() {
   const [syncResult, setSyncResult] = useState<CallSyncResult | null>(null);
   const [syncWarning, setSyncWarning] = useState<string | null>(null);
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
+  const [syncEnabled, setSyncEnabled] = useState(true);
+  const [access, setAccess] = useState<AccessStatus | null>(null);
+  const [applyTarget, setApplyTarget] = useState<FundOpportunity | null>(null);
 
   const loadOpportunities = useCallback(async () => {
     setIsLoading(true);
@@ -60,7 +65,10 @@ export default function FondosPage() {
         includeExpired,
       });
       if (result.success) setOpportunities(result.data);
-      else setError(result.error);
+      else {
+        setAccess(accessStatusOf(result));
+        setError(result.error);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -79,6 +87,7 @@ export default function FondosPage() {
       .getSyncStatus()
       .then((result) => {
         if (!result.success) return;
+        setSyncEnabled(result.data.enabled);
         setLastSyncAt(result.data.lastRunAt);
         if (result.data.lastResult?.warning) setSyncWarning(result.data.lastResult.warning);
       })
@@ -122,8 +131,15 @@ export default function FondosPage() {
 
   if (!isAuthenticated) return null;
 
+  if (access) return <AccessGate status={access} />;
+
   return (
     <div>
+      {!syncEnabled && (
+        <div role="status" className="mb-4 rounded-md bg-muted p-3 text-sm text-muted-foreground">
+          {t('bannerGuiafcApagado')}
+        </div>
+      )}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-semibold">{t('titulo')}</h2>
         <div className="flex flex-wrap gap-2">
@@ -166,7 +182,7 @@ export default function FondosPage() {
         </div>
       )}
 
-      {lastSyncAt && !syncResult && (
+      {lastSyncAt && (
         <p className="mb-4 text-xs text-muted-foreground">
           {t('ultimaSincronizacion')}: {new Date(lastSyncAt).toLocaleString('es-ES')}
         </p>
@@ -282,9 +298,12 @@ export default function FondosPage() {
                     </div>
                     <CardDescription className="mt-1">{opp.funding_body}</CardDescription>
                   </div>
-                  <Link href={`/admin/fondos/${opp.id}`}>
-                    <Button size="sm">{t('verDetalle')}</Button>
-                  </Link>
+                  <div className="flex gap-2">
+                    <Link href={`/admin/fondos/${opp.id}`}>
+                      <Button size="sm" variant="outline">{t('verDetalle')}</Button>
+                    </Link>
+                    <Button size="sm" onClick={() => setApplyTarget(opp)}>{t('solicitar')}</Button>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="pb-3">
@@ -313,6 +332,7 @@ export default function FondosPage() {
           ))}
         </div>
       )}
+      <ApplyDialog opportunity={applyTarget} onClose={() => setApplyTarget(null)} />
     </div>
   );
 }

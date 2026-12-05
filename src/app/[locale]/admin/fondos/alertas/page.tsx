@@ -9,7 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { apiClient, apiUrl } from '@/lib/apiClient';
-import { grantReminderSettingsApi } from '@/lib/api/fundOpportunityApi';
+import { grantReminderSettingsApi, grantNoticesApi, type GrantNotice } from '@/lib/api/fundOpportunityApi';
+import { AccessGate, accessStatusOf, type AccessStatus } from '@/components/admin/AccessGate';
 import { Link } from '@/i18n/navigation';
 import { ArrowLeft, Bell, BellRing } from 'lucide-react';
 
@@ -30,6 +31,29 @@ const FREQUENCY_LABELS: Record<string, string> = {
   weekly: 'Semanal',
 };
 
+function NoticeCenterCard({ notices, failed }: { notices: GrantNotice[]; failed: boolean }) {
+  const t = useTranslations('admin.fondos');
+  return (
+    <Card data-testid="grant-notices">
+      <CardHeader>
+        <CardTitle>{t('avisosTitulo')}</CardTitle>
+        <p className="text-sm text-muted-foreground">{t('avisosDescripcion')}</p>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {failed && <p className="text-sm text-destructive">{t('errorAvisos')}</p>}
+        {!failed && notices.length === 0 && <p className="text-sm text-muted-foreground">{t('avisosVacio')}</p>}
+        {notices.map((n) => (
+          <div key={n.id} className="flex items-center gap-3 rounded-md border p-3">
+            <Badge variant={n.type === 'grant_overdue' ? 'destructive' : 'secondary'}>{t(`avisoTipo_${n.type}`)}</Badge>
+            <span className="flex-1 text-sm">{n.title}</span>
+            <small className="text-muted-foreground">{new Date(n.created_at).toLocaleDateString('es-ES')}</small>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function FondosAlertasPage() {
   const t = useTranslations('admin.fondos');
   const { isAuthenticated, isLoading: authLoading } = useAuth();
@@ -44,6 +68,9 @@ export default function FondosAlertasPage() {
   const [leadDaysInput, setLeadDaysInput] = useState('');
   const [leadDaysError, setLeadDaysError] = useState<string | null>(null);
   const [isSavingLeadDays, setIsSavingLeadDays] = useState(false);
+  const [notices, setNotices] = useState<GrantNotice[]>([]);
+  const [noticesError, setNoticesError] = useState(false);
+  const [access, setAccess] = useState<AccessStatus | null>(null);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -54,6 +81,8 @@ export default function FondosAlertasPage() {
       apiClient<any[]>(apiUrl('/api/fund-opportunities/alerts/pending')),
     ])
       .then(([cfgResult, pendingResult]) => {
+        const denied = accessStatusOf(cfgResult) ?? accessStatusOf(pendingResult);
+        if (denied) setAccess(denied);
         const cfg = cfgResult.success ? cfgResult.data : null;
         const pending = pendingResult.success ? pendingResult.data : [];
         setConfig(cfg);
@@ -76,6 +105,17 @@ export default function FondosAlertasPage() {
         if (result.success) setLeadDaysInput(result.data.leadDays.join(', '));
       })
       .catch(() => undefined);
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    grantNoticesApi
+      .list()
+      .then((result) => {
+        if (result.success) setNotices(result.data);
+        else setNoticesError(true);
+      })
+      .catch(() => setNoticesError(true));
   }, [isAuthenticated]);
 
   const handleSaveLeadDays = async () => {
@@ -136,6 +176,8 @@ export default function FondosAlertasPage() {
   }
 
   if (!isAuthenticated) return null;
+
+  if (access) return <AccessGate status={access} />;
 
   return (
     <div>
@@ -243,6 +285,8 @@ export default function FondosAlertasPage() {
               </Button>
             </CardContent>
           </Card>
+
+          <NoticeCenterCard notices={notices} failed={noticesError} />
 
           <Card>
             <CardHeader>
