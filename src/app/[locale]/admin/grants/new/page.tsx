@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft } from 'lucide-react';
 import { grantApi } from '@/lib/api/grantApi';
+import { AccessGate, accessStatusOf, type AccessStatus } from '@/components/admin/AccessGate';
 import type { GrantFormData, GrantType } from '@/types/grant';
 
 interface FormState {
@@ -26,7 +27,11 @@ interface FormState {
   resolution_date: string;
   justification_deadline: string;
   justification_requirements: string;
+  scope: string;
+  notes: string;
 }
+
+const SCOPE_SUGGESTIONS = ['Europeo', 'Estatal', 'Autonómico', 'Local'];
 
 const INITIAL_STATE: FormState = {
   name: '',
@@ -38,6 +43,8 @@ const INITIAL_STATE: FormState = {
   resolution_date: '',
   justification_deadline: '',
   justification_requirements: '',
+  scope: '',
+  notes: '',
 };
 
 function toPayload(form: FormState): GrantFormData {
@@ -51,6 +58,8 @@ function toPayload(form: FormState): GrantFormData {
   if (form.deadline) payload.deadline = form.deadline;
   if (form.resolution_date) payload.resolution_date = form.resolution_date;
   if (form.justification_deadline) payload.justification_deadline = form.justification_deadline;
+  if (form.scope.trim()) payload.scope = form.scope.trim();
+  if (form.notes.trim()) payload.notes = form.notes.trim();
   if (form.justification_requirements.trim()) {
     payload.justification_requirements = form.justification_requirements.trim();
   }
@@ -67,12 +76,13 @@ export default function NewGrantPage() {
   const [form, setForm] = useState<FormState>(INITIAL_STATE);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [access, setAccess] = useState<AccessStatus | null>(null);
 
   const setField = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const canSubmit =
-    form.name.trim() !== '' && form.funding_body.trim() !== '' && Number(form.amount) > 0 && !isSubmitting;
+    form.name.trim() !== '' && form.funding_body.trim() !== '' && Number(form.amount) > 0 && form.deadline !== '' && !isSubmitting;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,6 +94,7 @@ export default function NewGrantPage() {
       if (response.success && response.data) {
         router.push(`/admin/grants/${response.data.id}`);
       } else {
+        setAccess(accessStatusOf(response));
         setError(response.error || t('error'));
       }
     } catch (err) {
@@ -105,6 +116,8 @@ export default function NewGrantPage() {
   if (!isAuthenticated) {
     return <div>{tCommon('notAuthenticated')}</div>;
   }
+
+  if (access) return <AccessGate status={access} />;
 
   return (
     <div className="space-y-6">
@@ -171,7 +184,7 @@ export default function NewGrantPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="grant-amount">{t('amount')}</Label>
+                <Label htmlFor="grant-amount">{t('amountRequested')}</Label>
                 <Input
                   id="grant-amount"
                   type="number"
@@ -195,10 +208,11 @@ export default function NewGrantPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="grant-deadline">{t('deadline')}</Label>
+                <Label htmlFor="grant-deadline">{t('deadlineRequired')}</Label>
                 <Input
                   id="grant-deadline"
                   type="date"
+                  required
                   value={form.deadline}
                   onChange={(e) => setField('deadline', e.target.value)}
                 />
@@ -221,6 +235,33 @@ export default function NewGrantPage() {
                   type="date"
                   value={form.justification_deadline}
                   onChange={(e) => setField('justification_deadline', e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="grant-scope">{t('scope')}</Label>
+                <Input
+                  id="grant-scope"
+                  list="grant-scope-options"
+                  placeholder={t('scopePlaceholder')}
+                  value={form.scope}
+                  onChange={(e) => setField('scope', e.target.value)}
+                />
+                <datalist id="grant-scope-options">
+                  {SCOPE_SUGGESTIONS.map((scope) => (
+                    <option key={scope} value={scope} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div className="space-y-2 md:col-span-2">
+                <Label htmlFor="grant-notes">{t('notes')}</Label>
+                <Textarea
+                  id="grant-notes"
+                  maxLength={1000}
+                  placeholder={t('notesPlaceholder')}
+                  value={form.notes}
+                  onChange={(e) => setField('notes', e.target.value)}
                 />
               </div>
 

@@ -28,8 +28,8 @@ const GRANT_API_URL = apiUrl('/api/grants');
 
 type ApiResponse<T> = { success: boolean; data?: T; error?: string };
 
-async function grantRequest<T extends { success: boolean; error?: string }>(result: Awaited<ReturnType<typeof apiClient<T>>>): Promise<T> {
-  if (!result.success) return { success: false, error: result.error } as T;
+async function grantRequest<T extends { success: boolean; error?: string; status?: number }>(result: Awaited<ReturnType<typeof apiClient<T>>>): Promise<T> {
+  if (!result.success) return { success: false, error: result.error, status: result.status } as T;
   return result.data;
 }
 

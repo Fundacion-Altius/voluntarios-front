@@ -814,7 +814,21 @@
       "diasAviso": "Días de aviso (separados por comas)",
       "guardarDiasAviso": "Guardar días de aviso",
       "diasAvisoGuardados": "Días de aviso guardados",
-      "diasAvisoInvalidos": "Introduce uno o más números enteros no negativos separados por comas."
+      "diasAvisoInvalidos": "Introduce uno o más números enteros no negativos separados por comas.",
+      "solicitar": "Solicitar",
+      "solicitando": "Creando…",
+      "solicitarTitulo": "Solicitar convocatoria",
+      "solicitarDescripcion": "Se creará una subvención en «Descubierta» con origen en esta convocatoria.",
+      "crearSubvencion": "Crear subvención",
+      "cancelar": "Cancelar",
+      "bannerGuiafcApagado": "Datos de prueba: la consulta real a guiafc.es está apagada (GRANT_CALL_SYNC_ENABLED sin activar). No se hace ninguna petición externa.",
+      "avisosTitulo": "Centro de avisos",
+      "avisosDescripcion": "Cambios de estado y plazos de subvenciones. Visible para todos los administradores de la entidad.",
+      "avisosVacio": "No hay avisos de subvenciones.",
+      "avisoTipo_grant_status_changed": "Cambio de estado",
+      "avisoTipo_grant_deadline_reminder": "Plazo",
+      "avisoTipo_grant_overdue": "Vencido",
+      "errorAvisos": "No se pudieron cargar los avisos"
     },
     "automation": {
       "navLabel": "Automatización",
@@ -1689,7 +1703,13 @@
       "cancel": "Cancelar",
       "success": "Subvención guardada correctamente",
       "error": "Error al guardar la subvención",
-      "justificationDeadline": "Fecha límite de justificación"
+      "justificationDeadline": "Fecha límite de justificación",
+      "scope": "Ámbito",
+      "scopePlaceholder": "Ej: Estatal, Autonómico, Local, Europeo",
+      "notes": "Notas",
+      "notesPlaceholder": "Notas internas sobre la subvención",
+      "amountRequested": "Importe solicitado",
+      "deadlineRequired": "Plazo"
     },
     "grantDetail": {
       "title": "Detalles de la Subvención",
@@ -1759,7 +1779,21 @@
       "exportJustification": "Exportar justificación",
       "downloadPdf": "Descargar PDF",
       "downloadDocx": "Descargar DOCX",
-      "errorExporting": "Error al exportar la justificación"
+      "errorExporting": "Error al exportar la justificación",
+      "tabHistory": "Historial",
+      "tabRequirements": "Requisitos",
+      "tabDocuments": "Documentos",
+      "tabExpenses": "Gastos",
+      "tabJustification": "Justificación",
+      "tabNotices": "Avisos",
+      "noticesDays": "Días de antelación",
+      "noticesSolicitud": "Avisos de plazo",
+      "noticesReadOnly": "Estos días son un ajuste de toda la entidad: se aplican a todas las subvenciones y aquí solo se leen.",
+      "noticesEdit": "Editar en ajustes de avisos",
+      "noticesAdminsOnly": "Los avisos van solo a administradores.",
+      "noticesLoading": "Cargando días de antelación…",
+      "exportOnlyAwarded": "La exportación solo está disponible en «Concedida» o «En ejecución».",
+      "expensesNeedAward": "Los gastos están disponibles desde «Concedida»."
     },
     "grantCalendar": {
       "title": "Calendario de Subvenciones",
@@ -2129,6 +2163,13 @@
       "colEffect": "Efecto",
       "colRoles": "Roles",
       "colDescription": "Descripción"
+    },
+    "access": {
+      "forbiddenTitle": "No tienes permiso",
+      "forbiddenBody": "Fondos y subvenciones son solo para administradores.",
+      "unauthorizedTitle": "Inicia sesión",
+      "unauthorizedBody": "Tu sesión no es válida o ha caducado.",
+      "login": "Ir a iniciar sesión"
     }
   },
   "portal": {

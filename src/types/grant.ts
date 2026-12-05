@@ -36,6 +36,8 @@ export interface Grant {
   justification_deadline?: string;
   discovered_via?: string;
   source_opportunity_id?: string;
+  scope?: string;
+  notes?: string;
   deleted_at?: string;
   created_at: string;
   updated_at: string;
@@ -232,6 +234,8 @@ export interface GrantFormData {
   justification_deadline?: string;
   discovered_via?: string;
   source_opportunity_id?: string;
+  scope?: string;
+  notes?: string;
 }
 
 // Valid status transitions
@@ -240,7 +244,7 @@ export const VALID_STATUS_TRANSITIONS: Record<GrantStatus, GrantStatus[]> = {
   applying: ["submitted"],
   submitted: ["awarded", "rejected"],
   awarded: ["in_execution"],
-  rejected: [],
+  rejected: ["closed"],
   in_execution: ["justified"],
   justified: ["closed"],
   closed: [],
@@ -276,3 +280,5 @@ export const TYPE_LABELS: Record<GrantType, string> = {
   private: "Privada",
   EU: "UE",
 };
+/** Statuses where the back allows exporting the justification (PDF/DOCX). */
+export const EXPORTABLE_STATUSES: GrantStatus[] = ["awarded", "in_execution"];

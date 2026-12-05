@@ -814,7 +814,21 @@
       "diasAviso": "Lead days (comma-separated)",
       "guardarDiasAviso": "Save lead days",
       "diasAvisoGuardados": "Lead days saved",
-      "diasAvisoInvalidos": "Enter one or more non-negative whole numbers separated by commas."
+      "diasAvisoInvalidos": "Enter one or more non-negative whole numbers separated by commas.",
+      "solicitar": "Apply",
+      "solicitando": "Creating…",
+      "solicitarTitulo": "Apply to this call",
+      "solicitarDescripcion": "A grant will be created in \"Discovered\" with this call as its origin.",
+      "crearSubvencion": "Create grant",
+      "cancelar": "Cancel",
+      "bannerGuiafcApagado": "Test data: the real guiafc.es lookup is off (GRANT_CALL_SYNC_ENABLED not set). No external request is made.",
+      "avisosTitulo": "Notice centre",
+      "avisosDescripcion": "Grant status changes and deadlines. Visible to all administrators of the organisation.",
+      "avisosVacio": "No grant notices.",
+      "avisoTipo_grant_status_changed": "Status change",
+      "avisoTipo_grant_deadline_reminder": "Deadline",
+      "avisoTipo_grant_overdue": "Overdue",
+      "errorAvisos": "Could not load notices"
     },
     "automation": {
       "navLabel": "Automation",
@@ -1689,7 +1703,13 @@
       "cancel": "Cancel",
       "success": "Grant saved successfully",
       "error": "Error saving grant",
-      "justificationDeadline": "Justification deadline"
+      "justificationDeadline": "Justification deadline",
+      "scope": "Scope",
+      "scopePlaceholder": "E.g. National, Regional, Local, European",
+      "notes": "Notes",
+      "notesPlaceholder": "Internal notes about the grant",
+      "amountRequested": "Requested amount",
+      "deadlineRequired": "Deadline"
     },
     "grantDetail": {
       "title": "Grant Details",
@@ -1759,7 +1779,21 @@
       "exportJustification": "Export justification",
       "downloadPdf": "Download PDF",
       "downloadDocx": "Download DOCX",
-      "errorExporting": "Error exporting justification"
+      "errorExporting": "Error exporting justification",
+      "tabHistory": "History",
+      "tabRequirements": "Requirements",
+      "tabDocuments": "Documents",
+      "tabExpenses": "Expenses",
+      "tabJustification": "Justification",
+      "tabNotices": "Notices",
+      "noticesDays": "Lead days",
+      "noticesSolicitud": "Deadline notices",
+      "noticesReadOnly": "These days are an organisation-wide setting: they apply to every grant and are read-only here.",
+      "noticesEdit": "Edit in notice settings",
+      "noticesAdminsOnly": "Notices go to administrators only.",
+      "noticesLoading": "Loading lead days…",
+      "exportOnlyAwarded": "Export is only available in \"Awarded\" or \"In execution\".",
+      "expensesNeedAward": "Expenses are available from \"Awarded\"."
     },
     "grantCalendar": {
       "title": "Grant Calendar",
@@ -2129,6 +2163,13 @@
       "colEffect": "Effect",
       "colRoles": "Roles",
       "colDescription": "Description"
+    },
+    "access": {
+      "forbiddenTitle": "You do not have permission",
+      "forbiddenBody": "Funds and grants are for administrators only.",
+      "unauthorizedTitle": "Sign in",
+      "unauthorizedBody": "Your session is not valid or has expired.",
+      "login": "Go to sign in"
     }
   },
   "portal": {

@@ -814,7 +814,21 @@
       "diasAviso": "Dies d'avís (separats per comes)",
       "guardarDiasAviso": "Desar dies d'avís",
       "diasAvisoGuardados": "Dies d'avís desats",
-      "diasAvisoInvalidos": "Introdueix un o més nombres enters no negatius separats per comes."
+      "diasAvisoInvalidos": "Introdueix un o més nombres enters no negatius separats per comes.",
+      "solicitar": "Sol·licitar",
+      "solicitando": "Creant…",
+      "solicitarTitulo": "Sol·licitar convocatòria",
+      "solicitarDescripcion": "Es crearà una subvenció a «Descoberta» amb origen en aquesta convocatòria.",
+      "crearSubvencion": "Crear subvenció",
+      "cancelar": "Cancel·lar",
+      "bannerGuiafcApagado": "Dades de prova: la consulta real a guiafc.es està apagada (GRANT_CALL_SYNC_ENABLED sense activar). No es fa cap petició externa.",
+      "avisosTitulo": "Centre d'avisos",
+      "avisosDescripcion": "Canvis d'estat i terminis de subvencions. Visible per a tots els administradors de l'entitat.",
+      "avisosVacio": "No hi ha avisos de subvencions.",
+      "avisoTipo_grant_status_changed": "Canvi d'estat",
+      "avisoTipo_grant_deadline_reminder": "Termini",
+      "avisoTipo_grant_overdue": "Vençut",
+      "errorAvisos": "No s'han pogut carregar els avisos"
     },
     "automation": {
       "navLabel": "Automatització",
@@ -1689,7 +1703,13 @@
       "cancel": "Cancel·lar",
       "success": "Subvenció desada correctament",
       "error": "Error en desar la subvenció",
-      "justificationDeadline": "Data límit de justificació"
+      "justificationDeadline": "Data límit de justificació",
+      "scope": "Àmbit",
+      "scopePlaceholder": "Ex: Estatal, Autonòmic, Local, Europeu",
+      "notes": "Notes",
+      "notesPlaceholder": "Notes internes sobre la subvenció",
+      "amountRequested": "Import sol·licitat",
+      "deadlineRequired": "Termini"
     },
     "grantDetail": {
       "title": "Detalls de la Subvenció",
@@ -1759,7 +1779,21 @@
       "exportJustification": "Exportar justificació",
       "downloadPdf": "Descarregar PDF",
       "downloadDocx": "Descarregar DOCX",
-      "errorExporting": "Error en exportar la justificació"
+      "errorExporting": "Error en exportar la justificació",
+      "tabHistory": "Historial",
+      "tabRequirements": "Requisits",
+      "tabDocuments": "Documents",
+      "tabExpenses": "Despeses",
+      "tabJustification": "Justificació",
+      "tabNotices": "Avisos",
+      "noticesDays": "Dies d'antelació",
+      "noticesSolicitud": "Avisos de termini",
+      "noticesReadOnly": "Aquests dies són un ajust de tota l'entitat: s'apliquen a totes les subvencions i aquí només es llegeixen.",
+      "noticesEdit": "Editar a l'ajust d'avisos",
+      "noticesAdminsOnly": "Els avisos van només a administradors.",
+      "noticesLoading": "Carregant dies d'antelació…",
+      "exportOnlyAwarded": "L'exportació només està disponible en «Concedida» o «En execució».",
+      "expensesNeedAward": "Les despeses estan disponibles des de «Concedida»."
     },
     "grantCalendar": {
       "title": "Calendari de Subvencions",
@@ -2129,6 +2163,13 @@
       "colEffect": "Efecte",
       "colRoles": "Rols",
       "colDescription": "Descripció"
+    },
+    "access": {
+      "forbiddenTitle": "No tens permís",
+      "forbiddenBody": "Fons i subvencions són només per a administradors.",
+      "unauthorizedTitle": "Inicia sessió",
+      "unauthorizedBody": "La teva sessió no és vàlida o ha caducat.",
+      "login": "Anar a iniciar sessió"
     }
   },
   "portal": {

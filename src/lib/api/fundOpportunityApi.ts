@@ -75,3 +75,24 @@ export const grantReminderSettingsApi = {
   update: (leadDays: number[]) =>
     apiClient.put<{ leadDays: number[] }>(apiUrl('/api/automation/grant-reminder-settings'), { leadDays }),
 };
+
+export const GRANT_NOTICE_TYPES = ['grant_status_changed', 'grant_deadline_reminder', 'grant_overdue'] as const;
+export type GrantNoticeType = (typeof GRANT_NOTICE_TYPES)[number];
+
+export interface GrantNotice {
+  id: string;
+  type: GrantNoticeType;
+  title: string;
+  body: string;
+  created_at: string;
+}
+
+/** Grant notices live in the shared notification inbox; the list has no type filter, so filter here. */
+export const grantNoticesApi = {
+  list: async () => {
+    const result = await apiClient.get<{ data?: GrantNotice[] }>(apiUrl('/api/notifications?limit=100'));
+    if (!result.success) return result;
+    const notices = (result.data?.data ?? []).filter((n) => (GRANT_NOTICE_TYPES as readonly string[]).includes(n.type));
+    return { success: true as const, data: notices };
+  },
+};
