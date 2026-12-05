@@ -16,9 +16,28 @@ import { ArrowLeft, Calendar, DollarSign, FileText, CheckCircle, XCircle, Clock,
 import { Link } from '@/i18n/navigation';
 import { errorMessage } from '@/lib/errorMessage';
 import { attemptApi } from '@/lib/apiAttempt';
-import type { Grant, GrantDocument, GrantDocumentType, GrantStatus, GrantType } from '@/types/grant';
+import type {
+  Grant,
+  GrantDocument,
+  GrantDocumentType,
+  GrantExpensesData,
+  GrantRequirementsData,
+  GrantStatus,
+  GrantStatusHistoryEntry,
+  GrantType,
+  JustificationExportFormat,
+} from '@/types/grant';
+import { GrantStatusHistoryCard } from './GrantStatusHistoryCard';
+import { GrantRequirementsCard } from './GrantRequirementsCard';
+import { GrantExpensesCard } from './GrantExpensesCard';
+import { GrantNoticesTab } from './GrantNoticesTab';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AccessGate, accessStatusOf, type AccessStatus } from '@/components/admin/AccessGate';
 import { grantApi, grantDocumentApi, grantJustificationApi } from '@/lib/api/grantApi';
-import { STATUS_COLORS, STATUS_LABELS, TYPE_LABELS, VALID_STATUS_TRANSITIONS } from '@/types/grant';
+import { EXPORTABLE_STATUSES, STATUS_COLORS, STATUS_LABELS, TYPE_LABELS, VALID_STATUS_TRANSITIONS } from '@/types/grant';
+
+const EXPENSE_EDITABLE_STATUSES: GrantStatus[] = ['awarded', 'in_execution'];
+const EXPENSE_VISIBLE_STATUSES: GrantStatus[] = ['awarded', 'in_execution', 'justified', 'closed'];
 
 type JustificationStatus = {
   is_ready: boolean;
@@ -26,9 +45,9 @@ type JustificationStatus = {
   completed_documents: GrantDocumentType[];
 };
 
-function JustificationCard({ justificationStatus, actionLoading, onMarkReady, getDocumentTypeLabel }: {
-  justificationStatus: JustificationStatus | null; actionLoading: string | null;
-  onMarkReady: () => void; getDocumentTypeLabel: (type: GrantDocumentType) => string;
+function JustificationCard({ justificationStatus, actionLoading, canExport, onMarkReady, onExport, getDocumentTypeLabel }: {
+  justificationStatus: JustificationStatus | null; actionLoading: string | null; canExport: boolean;
+  onMarkReady: () => void; onExport: (format: JustificationExportFormat) => void; getDocumentTypeLabel: (type: GrantDocumentType) => string;
 }) {
   const t = useTranslations('admin.grantDetail');
   const tCommon = useTranslations('common');
@@ -84,6 +103,29 @@ function JustificationCard({ justificationStatus, actionLoading, onMarkReady, ge
       ) : (
         <p className="text-sm text-muted-foreground">{tCommon('loading')}</p>
       )}
+
+      <div className="space-y-2 border-t pt-4">
+        <p className="text-sm font-medium text-muted-foreground">{t('exportJustification')}</p>
+        {!canExport && <p className="text-sm text-muted-foreground">{t('exportOnlyAwarded')}</p>}
+        <div className="flex flex-wrap gap-2">
+          {(['pdf', 'docx'] as const).map((format) => (
+            <Button
+              key={format}
+              variant="outline"
+              size="sm"
+              onClick={() => onExport(format)}
+              disabled={!canExport || actionLoading === `export-${format}`}
+            >
+              {actionLoading === `export-${format}` ? (
+                <Clock className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4 mr-2" />
+              )}
+              {format === 'pdf' ? t('downloadPdf') : t('downloadDocx')}
+            </Button>
+          ))}
+        </div>
+      </div>
     </CardContent>
   </Card>
   );
@@ -352,13 +394,21 @@ export default function GrantDetailPage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [history, setHistory] = useState<GrantStatusHistoryEntry[]>([]);
+  const [requirementsData, setRequirementsData] = useState<GrantRequirementsData | null>(null);
+  const [expensesData, setExpensesData] = useState<GrantExpensesData | null>(null);
+  const [access, setAccess] = useState<AccessStatus | null>(null);
 
   // Fetch grant details
   const fetchGrant = useCallback(async () => {
     if (!grantId) return;
     setIsLoading(true);
     setError(null);
-    await attemptApi(() => grantApi.getById(grantId), {
+    await attemptApi(async () => {
+      const response = await grantApi.getById(grantId);
+      setAccess(accessStatusOf(response));
+      return response;
+    }, {
       fallback: t('errorLoadingGrant'),
       requireData: true,
       onSuccess: (r) => setGrant(r.data as Grant),
@@ -387,14 +437,44 @@ export default function GrantDetailPage() {
     });
   }, [grantId]);
 
+  const fetchHistory = useCallback(async () => {
+    try {
+      const response = await grantApi.getHistory(grantId);
+      if (response.success && response.data) setHistory(response.data);
+    } catch (err) {
+      console.error('Error fetching status history:', err);
+    }
+  }, [grantId]);
+
+  const fetchRequirements = useCallback(async () => {
+    try {
+      const response = await grantApi.listRequirements(grantId);
+      if (response.success && response.data) setRequirementsData(response.data);
+    } catch (err) {
+      console.error('Error fetching requirements:', err);
+    }
+  }, [grantId]);
+
+  const fetchExpenses = useCallback(async () => {
+    try {
+      const response = await grantApi.listExpenses(grantId);
+      if (response.success && response.data) setExpensesData(response.data);
+    } catch (err) {
+      console.error('Error fetching expenses:', err);
+    }
+  }, [grantId]);
+
   // Fetch all data
   const fetchAllData = useCallback(async () => {
     await Promise.all([
       fetchGrant(),
       fetchDocuments(),
       fetchJustificationStatus(),
+      fetchHistory(),
+      fetchRequirements(),
+      fetchExpenses(),
     ]);
-  }, [fetchGrant, fetchDocuments, fetchJustificationStatus]);
+  }, [fetchGrant, fetchDocuments, fetchJustificationStatus, fetchHistory, fetchRequirements, fetchExpenses]);
 
   // Initial data fetch
   useEffect(() => {
@@ -440,11 +520,14 @@ export default function GrantDetailPage() {
     await attemptApi(() => grantApi.updateStatus(grantId, newStatus), {
       fallback: t('errorUpdatingStatus'),
       requireData: true,
-      onSuccess: (r) => setGrant(r.data as Grant),
+      onSuccess: async (r) => {
+        setGrant(r.data as Grant);
+        await Promise.all([fetchHistory(), fetchExpenses()]);
+      },
       onError: setError,
     });
     setActionLoading(null);
-  }, [grantId, grant, t]);
+  }, [grantId, grant, t, fetchHistory, fetchExpenses]);
 
   // Handle mark as ready
   const handleMarkAsReady = useCallback(async () => {
@@ -457,6 +540,28 @@ export default function GrantDetailPage() {
     });
     setActionLoading(null);
   }, [grantId, t, fetchJustificationStatus]);
+
+  // Handle justification export (PDF / DOCX)
+  const handleExport = useCallback(async (format: JustificationExportFormat) => {
+    if (!grantId) return;
+    try {
+      setActionLoading(`export-${format}`);
+      setError(null);
+      const blob = await grantApi.exportJustification(grantId, format);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `justificacion-${grantId}.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (err) {
+      setError(errorMessage(err, t('errorExporting')));
+    } finally {
+      setActionLoading(null);
+    }
+  }, [grantId, t]);
 
   // Handle delete
   const handleDelete = useCallback(async () => {
@@ -555,6 +660,8 @@ export default function GrantDetailPage() {
     return <div>{tCommon('notAuthenticated')}</div>;
   }
 
+  if (access) return <AccessGate status={access} />;
+
   if (isLoading) return <GrantDetailSkeleton />;
 
   if (error && !grant) {
@@ -608,7 +715,7 @@ export default function GrantDetailPage() {
       {/* Upload error */}
       <MessageAlert message={uploadError} destructive />
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-2">
         {/* Basic Information */}
         <Card>
           <CardHeader>
@@ -673,26 +780,71 @@ export default function GrantDetailPage() {
           </CardContent>
         </Card>
 
-        <JustificationCard
-          justificationStatus={justificationStatus}
-          actionLoading={actionLoading}
-          onMarkReady={handleMarkAsReady}
-          getDocumentTypeLabel={getDocumentTypeLabel}
-        />
       </div>
 
-      <DocumentsCard
-        documents={documents}
-        uploading={uploading}
-        file={file}
-        documentType={documentType}
-        setDocumentType={setDocumentType}
-        onFileChange={handleFileChange}
-        onUpload={handleUpload}
-        onDownload={handleDownload}
-        onDeleteDocument={handleDeleteDocument}
-        getDocumentTypeLabel={getDocumentTypeLabel}
-      />
+      <Tabs defaultValue="history" className="space-y-4">
+        <TabsList className="flex-wrap">
+          <TabsTrigger value="history">{t('tabHistory')}</TabsTrigger>
+          <TabsTrigger value="requirements">{t('tabRequirements')}</TabsTrigger>
+          <TabsTrigger value="documents">{t('tabDocuments')}</TabsTrigger>
+          <TabsTrigger value="expenses">{t('tabExpenses')}</TabsTrigger>
+          <TabsTrigger value="justification">{t('tabJustification')}</TabsTrigger>
+          <TabsTrigger value="notices">{t('tabNotices')}</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="history">
+          <GrantStatusHistoryCard history={history} />
+        </TabsContent>
+
+        <TabsContent value="requirements">
+          <GrantRequirementsCard grantId={grantId} data={requirementsData} onChanged={fetchRequirements} />
+        </TabsContent>
+
+        <TabsContent value="documents">
+          <DocumentsCard
+            documents={documents}
+            uploading={uploading}
+            file={file}
+            documentType={documentType}
+            setDocumentType={setDocumentType}
+            onFileChange={handleFileChange}
+            onUpload={handleUpload}
+            onDownload={handleDownload}
+            onDeleteDocument={handleDeleteDocument}
+            getDocumentTypeLabel={getDocumentTypeLabel}
+          />
+        </TabsContent>
+
+        <TabsContent value="expenses">
+          {EXPENSE_VISIBLE_STATUSES.includes(grant.status as GrantStatus) ? (
+            <GrantExpensesCard
+              grantId={grantId}
+              data={expensesData}
+              canAdd={EXPENSE_EDITABLE_STATUSES.includes(grant.status as GrantStatus)}
+              onChanged={fetchExpenses}
+            />
+          ) : (
+            <Alert>
+              <AlertDescription>{t('expensesNeedAward')}</AlertDescription>
+            </Alert>
+          )}
+        </TabsContent>
+
+        <TabsContent value="justification">
+          <JustificationCard
+            justificationStatus={justificationStatus}
+            actionLoading={actionLoading}
+            canExport={EXPORTABLE_STATUSES.includes(grant.status as GrantStatus)}
+            onMarkReady={handleMarkAsReady}
+            onExport={handleExport}
+            getDocumentTypeLabel={getDocumentTypeLabel}
+          />
+        </TabsContent>
+
+        <TabsContent value="notices">
+          <GrantNoticesTab />
+        </TabsContent>
+      </Tabs>
 
       <StatusActionsCard statuses={getAvailableStatuses()} actionLoading={actionLoading} onUpdate={handleStatusUpdate} />
 

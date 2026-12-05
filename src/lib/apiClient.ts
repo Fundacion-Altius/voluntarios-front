@@ -11,7 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-export type Result<T> = { success: true; data: T } | { success: false; error: string };
+export type Result<T> = { success: true; data: T } | { success: false; error: string; status?: number };
 
 function isSafeMethod(method?: string): boolean {
   const m = (method || 'GET').toUpperCase();
@@ -52,7 +52,7 @@ async function request<T>(url: string, options?: RequestInit): Promise<Result<T>
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    return { success: false, error: body.message || body.error || `Request failed with status ${res.status}` };
+    return { success: false, error: body.message || body.error || `Request failed with status ${res.status}`, status: res.status };
   }
   if (res.status === 204) {
     return { success: true, data: undefined as T };

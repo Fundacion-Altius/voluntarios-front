@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { apiClient, apiUrl } from '@/lib/apiClient';
+import { grantReminderSettingsApi, grantNoticesApi, type GrantNotice } from '@/lib/api/fundOpportunityApi';
+import { AccessGate, accessStatusOf, type AccessStatus } from '@/components/admin/AccessGate';
 import { Link } from '@/i18n/navigation';
 import { ArrowLeft, Bell, BellRing } from 'lucide-react';
 
@@ -29,6 +31,29 @@ const FREQUENCY_LABELS: Record<string, string> = {
   weekly: 'Semanal',
 };
 
+function NoticeCenterCard({ notices, failed }: { notices: GrantNotice[]; failed: boolean }) {
+  const t = useTranslations('admin.fondos');
+  return (
+    <Card data-testid="grant-notices">
+      <CardHeader>
+        <CardTitle>{t('avisosTitulo')}</CardTitle>
+        <p className="text-sm text-muted-foreground">{t('avisosDescripcion')}</p>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {failed && <p className="text-sm text-destructive">{t('errorAvisos')}</p>}
+        {!failed && notices.length === 0 && <p className="text-sm text-muted-foreground">{t('avisosVacio')}</p>}
+        {notices.map((n) => (
+          <div key={n.id} className="flex items-center gap-3 rounded-md border p-3">
+            <Badge variant={n.type === 'grant_overdue' ? 'destructive' : 'secondary'}>{t(`avisoTipo_${n.type}`)}</Badge>
+            <span className="flex-1 text-sm">{n.title}</span>
+            <small className="text-muted-foreground">{new Date(n.created_at).toLocaleDateString('es-ES')}</small>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function FondosAlertasPage() {
   const t = useTranslations('admin.fondos');
   const { isAuthenticated, isLoading: authLoading } = useAuth();
@@ -40,6 +65,12 @@ export default function FondosAlertasPage() {
   const [selectedSectors, setSelectedSectors] = useState<string[]>([]);
   const [minScore, setMinScore] = useState(30);
   const [frequency, setFrequency] = useState<'immediate' | 'daily' | 'weekly'>('immediate');
+  const [leadDaysInput, setLeadDaysInput] = useState('');
+  const [leadDaysError, setLeadDaysError] = useState<string | null>(null);
+  const [isSavingLeadDays, setIsSavingLeadDays] = useState(false);
+  const [notices, setNotices] = useState<GrantNotice[]>([]);
+  const [noticesError, setNoticesError] = useState(false);
+  const [access, setAccess] = useState<AccessStatus | null>(null);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -50,6 +81,8 @@ export default function FondosAlertasPage() {
       apiClient<any[]>(apiUrl('/api/fund-opportunities/alerts/pending')),
     ])
       .then(([cfgResult, pendingResult]) => {
+        const denied = accessStatusOf(cfgResult) ?? accessStatusOf(pendingResult);
+        if (denied) setAccess(denied);
         const cfg = cfgResult.success ? cfgResult.data : null;
         const pending = pendingResult.success ? pendingResult.data : [];
         setConfig(cfg);
@@ -63,6 +96,55 @@ export default function FondosAlertasPage() {
       .catch((e: any) => setError(e.message))
       .finally(() => setIsLoading(false));
   }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    grantReminderSettingsApi
+      .get()
+      .then((result) => {
+        if (result.success) setLeadDaysInput(result.data.leadDays.join(', '));
+      })
+      .catch(() => undefined);
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    grantNoticesApi
+      .list()
+      .then((result) => {
+        if (result.success) setNotices(result.data);
+        else setNoticesError(true);
+      })
+      .catch(() => setNoticesError(true));
+  }, [isAuthenticated]);
+
+  const handleSaveLeadDays = async () => {
+    const leadDays = leadDaysInput
+      .split(/[\s,;]+/)
+      .filter(Boolean)
+      .map(Number);
+    if (leadDays.length === 0 || leadDays.some((n) => !Number.isInteger(n) || n < 0)) {
+      setLeadDaysError(t('diasAvisoInvalidos'));
+      return;
+    }
+    const unique = Array.from(new Set(leadDays)).sort((a, b) => b - a);
+    setLeadDaysError(null);
+    setIsSavingLeadDays(true);
+    try {
+      const result = await grantReminderSettingsApi.update(unique);
+      if (result.success) {
+        setLeadDaysInput(result.data.leadDays.join(', '));
+        setSuccessMsg(t('diasAvisoGuardados'));
+        setTimeout(() => setSuccessMsg(''), 3000);
+      } else {
+        setLeadDaysError(result.error || t('errorGuardar'));
+      }
+    } catch {
+      setLeadDaysError(t('errorGuardar'));
+    } finally {
+      setIsSavingLeadDays(false);
+    }
+  };
 
   const handleSave = async () => {
     try {
@@ -94,6 +176,8 @@ export default function FondosAlertasPage() {
   }
 
   if (!isAuthenticated) return null;
+
+  if (access) return <AccessGate status={access} />;
 
   return (
     <div>
@@ -176,6 +260,33 @@ export default function FondosAlertasPage() {
               <Button onClick={handleSave}>{t('guardarConfig')}</Button>
             </CardContent>
           </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('recordatoriosPlazo')}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">{t('recordatoriosPlazoDescripcion')}</p>
+              <div>
+                <label htmlFor="grant-reminder-lead-days" className="mb-2 block text-sm font-medium">
+                  {t('diasAviso')}
+                </label>
+                <Input
+                  id="grant-reminder-lead-days"
+                  value={leadDaysInput}
+                  onChange={(e) => setLeadDaysInput(e.target.value)}
+                  placeholder="30, 14, 7, 1"
+                  className="max-w-xs"
+                />
+                {leadDaysError && <p className="mt-1 text-sm text-destructive">{leadDaysError}</p>}
+              </div>
+              <Button onClick={handleSaveLeadDays} disabled={isSavingLeadDays}>
+                {t('guardarDiasAviso')}
+              </Button>
+            </CardContent>
+          </Card>
+
+          <NoticeCenterCard notices={notices} failed={noticesError} />
 
           <Card>
             <CardHeader>

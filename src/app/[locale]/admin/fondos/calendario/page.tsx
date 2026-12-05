@@ -1,5 +1,6 @@
 'use client';
 
+import { AccessGate, accessStatusOf, type AccessStatus } from '@/components/admin/AccessGate';
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/app/auth/useAuth';
@@ -39,6 +40,7 @@ export default function FondosCalendarioPage() {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [access, setAccess] = useState<AccessStatus | null>(null);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -53,7 +55,10 @@ export default function FondosCalendarioPage() {
     apiClient<CalendarEvent[]>(apiUrl(`/api/fund-opportunities/calendar?from=${from}&to=${to}`))
       .then((result) => {
         if (result.success) setEvents(result.data);
-        else setError(result.error);
+        else {
+          setAccess(accessStatusOf(result));
+          setError(result.error);
+        }
       })
       .catch((e: any) => setError(e.message))
       .finally(() => setIsLoading(false));
@@ -87,6 +92,8 @@ export default function FondosCalendarioPage() {
   }
 
   if (!isAuthenticated) return null;
+
+  if (access) return <AccessGate status={access} />;
 
   return (
     <div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { AccessGate, accessStatusOf, type AccessStatus } from '@/components/admin/AccessGate';
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/app/auth/useAuth';
@@ -7,27 +8,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { apiClient, apiUrl } from '@/lib/apiClient';
+import { fundOpportunityApi, type FundOpportunity } from '@/lib/api/fundOpportunityApi';
 import { useParams } from 'next/navigation';
 import { Link, useRouter } from '@/i18n/navigation';
 import { ArrowLeft, AlertTriangle, ExternalLink, FileText } from 'lucide-react';
-
-interface FundOpportunity {
-  id: string;
-  name: string;
-  funding_body: string;
-  type: string;
-  sector_tags: string;
-  amount_min: number | null;
-  amount_max: number | null;
-  deadline: string | null;
-  eligibility_criteria: string | null;
-  application_url: string | null;
-  description: string | null;
-  last_updated: string;
-  created_at: string;
-  outdated?: boolean;
-}
 
 const TYPE_LABELS: Record<string, string> = {
   EU: 'EU',
@@ -52,7 +36,9 @@ export default function FondoDetallePage() {
   const [opportunity, setOpportunity] = useState<FundOpportunity | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [access, setAccess] = useState<AccessStatus | null>(null);
   const [applySuccess, setApplySuccess] = useState(false);
+  const [isApplying, setIsApplying] = useState(false);
 
   useEffect(() => {
     if (id === 'grants') {
@@ -62,10 +48,14 @@ export default function FondoDetallePage() {
     if (!isAuthenticated || !id) return;
     setIsLoading(true);
     setError(null);
-    apiClient<FundOpportunity>(apiUrl(`/api/fund-opportunities/${id}`))
+    fundOpportunityApi
+      .getById(id)
       .then((result) => {
         if (result.success) setOpportunity(result.data);
-        else setError(result.error);
+        else {
+          setAccess(accessStatusOf(result));
+          setError(result.error);
+        }
       })
       .catch((e: any) => setError(e.message))
       .finally(() => setIsLoading(false));
@@ -77,12 +67,24 @@ export default function FondoDetallePage() {
 
   const handleApply = async () => {
     if (!id) return;
+    setIsApplying(true);
     try {
-      await apiClient(apiUrl(`/api/fund-opportunities/${id}/apply`), { method: 'POST' });
+      const result = await fundOpportunityApi.apply(id);
+      if (!result.success) {
+        setError(result.error || t('errorAplicar'));
+        return;
+      }
+      const grantId = result.data?.id;
+      if (grantId) {
+        router.push(`/admin/grants/${grantId}`);
+        return;
+      }
       setApplySuccess(true);
       setTimeout(() => setApplySuccess(false), 3000);
     } catch {
       setError(t('errorAplicar'));
+    } finally {
+      setIsApplying(false);
     }
   };
 
@@ -97,6 +99,8 @@ export default function FondoDetallePage() {
   }
 
   if (!isAuthenticated) return null;
+
+  if (access) return <AccessGate status={access} />;
 
   if (error) {
     return (
@@ -152,7 +156,7 @@ export default function FondoDetallePage() {
               </div>
               <p className="mt-1 text-muted-foreground">{opportunity.funding_body}</p>
             </div>
-            <Button onClick={handleApply}>
+            <Button onClick={handleApply} disabled={isApplying}>
               <FileText className="size-4" />
               {t('iniciarSolicitud')}
             </Button>
