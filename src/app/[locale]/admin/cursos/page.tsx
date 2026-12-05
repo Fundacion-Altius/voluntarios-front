@@ -61,8 +61,9 @@ function formatDate(dateStr?: string) {
 export default function CursosPage() {
   const t = useTranslations('admin.cursos');
   const tc = useTranslations('common');
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, user } = useAuth();
   const router = useRouter();
+  const isAdmin = (user as { role?: string } | null)?.role === 'admin';
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -126,10 +127,12 @@ export default function CursosPage() {
     <div>
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-xl font-semibold">{t('titulo')}</h2>
-        <Button onClick={() => router.push('/admin/cursos/nuevo')}>
-          <Plus className="mr-2 size-4" />
-          {t('nuevoCurso')}
-        </Button>
+        {isAdmin ? (
+          <Button onClick={() => router.push('/admin/cursos/nuevo')}>
+            <Plus className="mr-2 size-4" />
+            {t('nuevoCurso')}
+          </Button>
+        ) : null}
       </div>
 
       {successMsg && (
@@ -204,46 +207,50 @@ export default function CursosPage() {
                           {t('verEntregas')}
                         </Link>
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => router.push(`/admin/cursos/${course.id}`)}
-                      >
-                        <Edit2 className="mr-1 size-3" />
-                        {tc('editar')}
-                      </Button>
-                      <AlertDialog
-                        open={deleteTarget?.id === course.id}
-                        onOpenChange={(open) => {
-                          if (!open) setDeleteTarget(null);
-                        }}
-                      >
-                        <AlertDialogTrigger asChild>
+                      {isAdmin ? (
+                        <>
                           <Button
-                            variant="destructive"
+                            variant="outline"
                             size="sm"
-                            onClick={() => setDeleteTarget(course)}
+                            onClick={() => router.push(`/admin/cursos/${course.id}`)}
                           >
-                            <Trash2 className="mr-1 size-3" />
-                            {tc('eliminar')}
+                            <Edit2 className="mr-1 size-3" />
+                            {tc('editar')}
                           </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>{t('eliminarCurso')}</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              {t('eliminarCursoDesc')}{' '}
-                              <strong>{deleteTarget?.title}</strong>
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>{tc('cancelar')}</AlertDialogCancel>
-                            <AlertDialogAction onClick={handleDelete}>
-                              {tc('eliminar')}
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
+                          <AlertDialog
+                            open={deleteTarget?.id === course.id}
+                            onOpenChange={(open) => {
+                              if (!open) setDeleteTarget(null);
+                            }}
+                          >
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => setDeleteTarget(course)}
+                              >
+                                <Trash2 className="mr-1 size-3" />
+                                {tc('eliminar')}
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>{t('eliminarCurso')}</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  {t('eliminarCursoDesc')}{' '}
+                                  <strong>{deleteTarget?.title}</strong>
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>{tc('cancelar')}</AlertDialogCancel>
+                                <AlertDialogAction onClick={handleDelete}>
+                                  {tc('eliminar')}
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </>
+                      ) : null}
                     </div>
                   </TableCell>
                 </TableRow>

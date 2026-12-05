@@ -180,6 +180,7 @@ export default function UsuariosPage() {
                   <SelectContent>
                     <SelectItem value="admin">Admin</SelectItem>
                     <SelectItem value="nave">Nave</SelectItem>
+                    <SelectItem value="teacher">Teacher</SelectItem>
                     <SelectItem value="general">General</SelectItem>
                   </SelectContent>
                 </Select>
@@ -309,6 +310,7 @@ export default function UsuariosPage() {
                                 <SelectContent>
                                   <SelectItem value="admin">Admin</SelectItem>
                                   <SelectItem value="nave">Nave</SelectItem>
+                    <SelectItem value="teacher">Teacher</SelectItem>
                                   <SelectItem value="general">General</SelectItem>
                                 </SelectContent>
                               </Select>

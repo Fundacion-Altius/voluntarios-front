@@ -2,6 +2,7 @@
 
 import { useAuth } from '@/app/auth/useAuth';
 import { useRouter } from '@/i18n/navigation';
+import { staffLandingPath } from '@/lib/staffLanding';
 import { useEffect } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -11,11 +12,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      if ((user as any)?.role === 'admin') {
-        router.replace('/admin/dashboard');
-      } else {
-        router.replace('/admin/contratos');
-      }
+      router.replace(staffLandingPath((user as { role?: string } | null)?.role));
     }
   }, [isLoading, isAuthenticated, user, router]);
 

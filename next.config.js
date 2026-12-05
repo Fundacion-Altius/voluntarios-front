@@ -2,6 +2,8 @@ const createNextIntlPlugin = require('next-intl/plugin');
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     async redirects() {
@@ -10,6 +12,16 @@ const nextConfig = {
                 source: "/:locale(es|ca)/portal/proyectos/mensajes/:path*",
                 destination: "/:locale/portal/mensajes/:path*",
                 permanent: true,
+            },
+        ];
+    },
+    async rewrites() {
+        // Browser getApiBaseUrl() is same-origin; /uploads lives on the API.
+        // Without this rewrite, <video src="/uploads/..."> gets Next 404 HTML → black player.
+        return [
+            {
+                source: '/uploads/:path*',
+                destination: `${API_URL}/uploads/:path*`,
             },
         ];
     },

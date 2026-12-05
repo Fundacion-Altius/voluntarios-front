@@ -3,9 +3,28 @@
 import { useEffect, useState } from 'react';
 import { getApiBaseUrl } from '@/lib/apiUrl';
 import { useSession } from 'next-auth/react';
-import type { AutomationMetricsView, ManualTaskView } from './components/AutomationWorkloadWidget';
+import {
+  normalizeAutomationBreakdown,
+  type AutomationMetricsView,
+  type ManualTaskView,
+} from './components/AutomationWorkloadWidget';
 
 const API_URL = getApiBaseUrl();
+
+function normalizeMetricsBody(body: unknown): AutomationMetricsView | null {
+  if (!body || typeof body !== 'object') return null;
+  const raw = body as Record<string, unknown>;
+  if (raw.error || Object.keys(raw).length === 0) return null;
+  const tasksAutomated = Number(raw.tasksAutomated ?? raw.tasks_automated);
+  const hoursSaved = Number(raw.hoursSaved ?? raw.hours_saved);
+  return {
+    tasksAutomated: Number.isFinite(tasksAutomated) ? tasksAutomated : 0,
+    hoursSaved: Number.isFinite(hoursSaved) ? hoursSaved : 0,
+    breakdown: normalizeAutomationBreakdown(
+      (raw.breakdown as AutomationMetricsView['breakdown']) ?? null,
+    ),
+  };
+}
 
 export function useAutomationWorkload() {
   const { data: session } = useSession();
@@ -23,8 +42,8 @@ export function useAutomationWorkload() {
       fetch(`${API_URL}/api/automation/manual-tasks`, { headers, credentials: 'include' }).then((res) => res.json()),
     ])
       .then(([metricsBody, manualBody]) => {
-        setMetrics(metricsBody);
-        setManualTasks(manualBody.tasks ?? []);
+        setMetrics(normalizeMetricsBody(metricsBody));
+        setManualTasks(manualBody?.tasks ?? []);
       })
       .catch(() => {
         setMetrics(null);

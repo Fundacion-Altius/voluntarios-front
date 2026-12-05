@@ -2,9 +2,10 @@
 import { signIn, useSession } from 'next-auth/react';
 import { clearHadSession } from './AuthProvider';
 import { useRouter } from '@/i18n/navigation';
+import { staffLandingPath } from '@/lib/staffLanding';
 
 function getDefaultCallbackUrl(user: any): string {
-  return user?.role === 'general' ? '/portal' : '/admin/dashboard';
+  return staffLandingPath(user?.role);
 }
 
 export function useAuth() {

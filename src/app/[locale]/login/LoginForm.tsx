@@ -12,7 +12,8 @@ import { Input } from '@/components/ui/input';
 import { Link } from '@/i18n/navigation';
 import { getCSRFTokenFromCookie } from '@/app/utils';
 import { parseTenantSlugFromHost, isAuthHost, getAuthHost } from '@/lib/tenantHost';
-import { fetchTenantOrgName, orgNameForTenantSlug } from './loginTenantBrand';
+import { staffLandingPath } from '@/lib/staffLanding';
+import { fetchTenantOrgName, loginLogoForTenantSlug, orgNameForTenantSlug } from './loginTenantBrand';
 
 /** User statuses that cannot log in, mapped to their `login` i18n message key. */
 const STATUS_ERROR_KEYS: Record<string, 'statusCandidate' | 'statusInactive' | 'statusOnReserve'> = {
@@ -46,11 +47,14 @@ function OrDivider({ label }: { label: string }) {
 export function LoginForm({
   hasGoogle,
   hasAzure,
-  initialOrgName = 'Fundación Altius',
+  initialOrgName = 'Klaruk',
+  initialTenantSlug = null,
 }: {
   hasGoogle: boolean;
   hasAzure: boolean;
   initialOrgName?: string;
+  /** Server-parsed host slug so first paint is not Altius-then-tenant flash. */
+  initialTenantSlug?: string | null;
 }) {
   const [googleLoading, setGoogleLoading] = useState(false);
   const searchParams = useSearchParams();
@@ -68,9 +72,9 @@ export function LoginForm({
   const [msLoading, setMsLoading] = useState(false);
   const [credError, setCredError] = useState('');
   
-  // Detect current host and tenant
+  // Detect current host and tenant (seed from SSR to avoid logo flash)
   const [currentHost, setCurrentHost] = useState('');
-  const [tenantSlug, setTenantSlug] = useState<string | null>(null);
+  const [tenantSlug, setTenantSlug] = useState<string | null>(initialTenantSlug);
   const [tenantOrgName, setTenantOrgName] = useState(initialOrgName);
   const [isOnAuthHost, setIsOnAuthHost] = useState(false);
 
@@ -79,16 +83,18 @@ export function LoginForm({
       const host = window.location.host;
       setCurrentHost(host);
       const { slug } = parseTenantSlugFromHost(host);
-      setTenantSlug(slug);
+      // Prefer live host; keep SSR seed when host has no tenant subdomain (no Altius/Klaruk flash).
+      const resolved = slug ?? initialTenantSlug;
+      setTenantSlug(resolved);
       setIsOnAuthHost(isAuthHost(host));
-      setTenantOrgName(orgNameForTenantSlug(slug));
-      if (slug) {
-        void fetchTenantOrgName(slug).then((name) => {
+      setTenantOrgName(orgNameForTenantSlug(resolved));
+      if (resolved) {
+        void fetchTenantOrgName(resolved).then((name) => {
           if (name) setTenantOrgName(name);
         });
       }
     }
-  }, []);
+  }, [initialTenantSlug]);
 
   // If we received tenant and state params (from auth host redirect),
   // use them for OAuth flows
@@ -134,8 +140,7 @@ export function LoginForm({
 
     await updateSession();
 
-    const target = data.user?.role === 'general' ? '/portal' : '/admin/dashboard';
-    router.push(target);
+    router.push(staffLandingPath(data.user?.role));
     return false;
   };
 
@@ -163,30 +168,19 @@ export function LoginForm({
     }
   };
 
-  // Tenant marks under public/tenants/… (ShiftCitizen wordmark; ISC favicon seed).
-  const logoSrc =
-    tenantSlug === 'shiftcitizen'
-      ? '/tenants/shiftcitizen/logo.svg'
-      : tenantSlug === 'impactsocialcup'
-        ? '/tenants/impactsocialcup/logo.png'
-        : '/logo.png';
-  const logoSize =
-    tenantSlug === 'impactsocialcup'
-      ? { width: 160, height: 160 }
-      : tenantSlug === 'shiftcitizen'
-        ? { width: 320, height: 48 }
-        : { width: 400, height: 100 };
+  // Tenant marks under public/tenants/…; unresolved → Klaruk wordmark (never Altius flash).
+  const logo = loginLogoForTenantSlug(tenantSlug);
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-4">
       <Image
         alt="logo"
-        src={logoSrc}
-        width={logoSize.width}
-        height={logoSize.height}
+        src={logo.src}
+        width={logo.width}
+        height={logo.height}
         className="logo object-contain"
         priority
-        unoptimized={logoSrc.endsWith('.svg')}
+        unoptimized={logo.src.endsWith('.svg')}
       />
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">

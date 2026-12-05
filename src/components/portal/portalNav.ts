@@ -1,4 +1,4 @@
-import { Home, Bell, Calendar, Users, PackageSearch, BookOpen, MessageSquare, Video, Newspaper, Award, Trophy, CircleHelp, UtensilsCrossed } from 'lucide-react';
+import { Home, Bell, Calendar, Users, PackageSearch, BookOpen, MessageSquare, Video, Newspaper, Award, Trophy, CircleHelp, UtensilsCrossed, LayoutGrid } from 'lucide-react';
 import type { NavGroup } from '@/components/navigation/GroupedNav';
 
 type T = (key: string) => string;
@@ -27,6 +27,7 @@ export function portalNavGroups(t: T): { pinned: NavGroup; groups: NavGroup[] } 
         { href: '/portal/noticias', label: i('noticias'), icon: Newspaper },
       ] },
       { id: 'progreso', label: g('progreso'), items: [
+        { href: '/portal/portfolio', label: i('portfolio'), icon: LayoutGrid },
         { href: '/portal/logros', label: i('logros'), icon: Award },
         { href: '/portal/ranking', label: i('ranking'), icon: Trophy },
       ] },
