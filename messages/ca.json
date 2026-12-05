@@ -1793,7 +1793,11 @@
       "noticesAdminsOnly": "Els avisos van només a administradors.",
       "noticesLoading": "Carregant dies d'antelació…",
       "exportOnlyAwarded": "L'exportació només està disponible en «Concedida» o «En execució».",
-      "expensesNeedAward": "Les despeses estan disponibles des de «Concedida»."
+      "expensesNeedAward": "Les despeses estan disponibles des de «Concedida».",
+      "attachFile": "Adjuntar document",
+      "fileHint": "Formats: {formats} · màx. {max} MB. Adjunta un document abans de marcar el requisit.",
+      "fileFormatError": "Format no permès. Permesos: {formats}.",
+      "fileSizeError": "El fitxer supera el màxim de {max} MB."
     },
     "grantCalendar": {
       "title": "Calendari de Subvencions",

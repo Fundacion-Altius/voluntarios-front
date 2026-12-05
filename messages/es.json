@@ -1793,7 +1793,11 @@
       "noticesAdminsOnly": "Los avisos van solo a administradores.",
       "noticesLoading": "Cargando días de antelación…",
       "exportOnlyAwarded": "La exportación solo está disponible en «Concedida» o «En ejecución».",
-      "expensesNeedAward": "Los gastos están disponibles desde «Concedida»."
+      "expensesNeedAward": "Los gastos están disponibles desde «Concedida».",
+      "attachFile": "Adjuntar documento",
+      "fileHint": "Formatos: {formats} · máx. {max} MB. Adjunta un documento antes de marcar el requisito.",
+      "fileFormatError": "Formato no permitido. Permitidos: {formats}.",
+      "fileSizeError": "El archivo supera el máximo de {max} MB."
     },
     "grantCalendar": {
       "title": "Calendario de Subvenciones",

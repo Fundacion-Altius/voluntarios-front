@@ -1793,7 +1793,11 @@
       "noticesAdminsOnly": "Notices go to administrators only.",
       "noticesLoading": "Loading lead days…",
       "exportOnlyAwarded": "Export is only available in \"Awarded\" or \"In execution\".",
-      "expensesNeedAward": "Expenses are available from \"Awarded\"."
+      "expensesNeedAward": "Expenses are available from \"Awarded\".",
+      "attachFile": "Attach document",
+      "fileHint": "Formats: {formats} · max {max} MB. Attach a document before marking the requirement.",
+      "fileFormatError": "Format not allowed. Allowed: {formats}.",
+      "fileSizeError": "The file exceeds the {max} MB limit."
     },
     "grantCalendar": {
       "title": "Grant Calendar",

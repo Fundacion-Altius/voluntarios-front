@@ -30,6 +30,100 @@ const TYPE_COLORS: Record<string, string> = {
 
 const SCOPE_SUGGESTIONS = ['Europeo', 'Estatal', 'Autonómico', 'Local'];
 
+function OpportunityCard({ opp, onApply }: { opp: FundOpportunity; onApply: (opp: FundOpportunity) => void }) {
+  const t = useTranslations('admin.fondos');
+  return (
+    <Card className={opp.outdated ? 'border-amber-300 dark:border-amber-700' : ''}>
+      <CardHeader className="pb-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <CardTitle className="text-base">{opp.name}</CardTitle>
+              <Badge className={TYPE_COLORS[opp.type] || ''}>
+                {TYPE_LABELS[opp.type] || opp.type}
+              </Badge>
+              {opp.scope && <Badge variant="secondary">{opp.scope}</Badge>}
+              {opp.listing_status === 'expired' && (
+                <Badge variant="outline">{t('caducada')}</Badge>
+              )}
+              {opp.outdated && (
+                <Badge variant="outline" className="gap-1 text-amber-600 dark:text-amber-400">
+                  <AlertTriangle className="size-3" />
+                  {t('desactualizada')}
+                </Badge>
+              )}
+            </div>
+            <CardDescription className="mt-1">{opp.funding_body}</CardDescription>
+          </div>
+          <div className="flex gap-2">
+            <Link href={`/admin/fondos/${opp.id}`}>
+              <Button size="sm" variant="outline">{t('verDetalle')}</Button>
+            </Link>
+            <Button size="sm" onClick={() => onApply(opp)}>{t('solicitar')}</Button>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="pb-3">
+        <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+          {opp.amount_min && opp.amount_max && (
+            <span>{t('cantidad')}: {opp.amount_min.toLocaleString()}€ - {opp.amount_max.toLocaleString()}€</span>
+          )}
+          {opp.deadline && (
+            <span>{t('fechaLimite')}: {opp.deadline}</span>
+          )}
+          <span>{t('sectores')}: {opp.sector_tags}</span>
+        </div>
+        {opp.application_url && (
+          <a
+            href={opp.application_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 inline-flex items-center gap-1 text-sm text-primary hover:underline"
+          >
+            <ExternalLink className="size-3" />
+            {t('enlaceAplicacion')}
+          </a>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function SyncNotices({ warning, result, lastSyncAt }: { warning: string | null; result: CallSyncResult | null; lastSyncAt: string | null }) {
+  const t = useTranslations('admin.fondos');
+  return (
+    <>
+      {warning && (
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2 rounded-md bg-amber-100 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <span>
+            {t('avisoSincronizacion')}: {warning}
+          </span>
+        </div>
+      )}
+
+      {result && (
+        <div className="mb-4 rounded-md bg-green-100 p-3 text-sm text-green-800 dark:bg-green-900/30 dark:text-green-300">
+          {t('sincronizacionCompletada', {
+            imported: result.imported,
+            skipped: result.skipped,
+            expired: result.expired,
+          })}
+        </div>
+      )}
+
+      {lastSyncAt && (
+        <p className="mb-4 text-xs text-muted-foreground">
+          {t('ultimaSincronizacion')}: {new Date(lastSyncAt).toLocaleString('es-ES')}
+        </p>
+      )}
+    </>
+  );
+}
+
 export default function FondosPage() {
   const t = useTranslations('admin.fondos');
   const { isAuthenticated, isLoading: authLoading } = useAuth();
@@ -160,33 +254,7 @@ export default function FondosPage() {
         <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</div>
       )}
 
-      {syncWarning && (
-        <div
-          role="alert"
-          className="mb-4 flex items-start gap-2 rounded-md bg-amber-100 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
-        >
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          <span>
-            {t('avisoSincronizacion')}: {syncWarning}
-          </span>
-        </div>
-      )}
-
-      {syncResult && (
-        <div className="mb-4 rounded-md bg-green-100 p-3 text-sm text-green-800 dark:bg-green-900/30 dark:text-green-300">
-          {t('sincronizacionCompletada', {
-            imported: syncResult.imported,
-            skipped: syncResult.skipped,
-            expired: syncResult.expired,
-          })}
-        </div>
-      )}
-
-      {lastSyncAt && (
-        <p className="mb-4 text-xs text-muted-foreground">
-          {t('ultimaSincronizacion')}: {new Date(lastSyncAt).toLocaleString('es-ES')}
-        </p>
-      )}
+      <SyncNotices warning={syncWarning} result={syncResult} lastSyncAt={lastSyncAt} />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative max-w-sm flex-1">
@@ -276,59 +344,7 @@ export default function FondosPage() {
       ) : (
         <div className="space-y-3">
           {opportunities.map((opp) => (
-            <Card key={opp.id} className={opp.outdated ? 'border-amber-300 dark:border-amber-700' : ''}>
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <CardTitle className="text-base">{opp.name}</CardTitle>
-                      <Badge className={TYPE_COLORS[opp.type] || ''}>
-                        {TYPE_LABELS[opp.type] || opp.type}
-                      </Badge>
-                      {opp.scope && <Badge variant="secondary">{opp.scope}</Badge>}
-                      {opp.listing_status === 'expired' && (
-                        <Badge variant="outline">{t('caducada')}</Badge>
-                      )}
-                      {opp.outdated && (
-                        <Badge variant="outline" className="gap-1 text-amber-600 dark:text-amber-400">
-                          <AlertTriangle className="size-3" />
-                          {t('desactualizada')}
-                        </Badge>
-                      )}
-                    </div>
-                    <CardDescription className="mt-1">{opp.funding_body}</CardDescription>
-                  </div>
-                  <div className="flex gap-2">
-                    <Link href={`/admin/fondos/${opp.id}`}>
-                      <Button size="sm" variant="outline">{t('verDetalle')}</Button>
-                    </Link>
-                    <Button size="sm" onClick={() => setApplyTarget(opp)}>{t('solicitar')}</Button>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="pb-3">
-                <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-                  {opp.amount_min && opp.amount_max && (
-                    <span>{t('cantidad')}: {opp.amount_min.toLocaleString()}€ - {opp.amount_max.toLocaleString()}€</span>
-                  )}
-                  {opp.deadline && (
-                    <span>{t('fechaLimite')}: {opp.deadline}</span>
-                  )}
-                  <span>{t('sectores')}: {opp.sector_tags}</span>
-                </div>
-                {opp.application_url && (
-                  <a
-                    href={opp.application_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-2 inline-flex items-center gap-1 text-sm text-primary hover:underline"
-                  >
-                    <ExternalLink className="size-3" />
-                    {t('enlaceAplicacion')}
-                  </a>
-                )}
-              </CardContent>
-            </Card>
+            <OpportunityCard key={opp.id} opp={opp} onApply={setApplyTarget} />
           ))}
         </div>
       )}

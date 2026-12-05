@@ -12,6 +12,17 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { grantApi } from '@/lib/api/grantApi';
 import type { GrantRequirementsData } from '@/types/grant';
 
+export const MAX_REQUIREMENT_FILE_MB = 10;
+export const ALLOWED_REQUIREMENT_EXTENSIONS = ['pdf', 'doc', 'docx', 'jpg', 'jpeg'];
+
+/** Client-side mirror of the back's attachment check; returns an i18n key or null when valid. */
+export function requirementFileError(file: File): 'fileFormatError' | 'fileSizeError' | null {
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+  if (!ALLOWED_REQUIREMENT_EXTENSIONS.includes(ext)) return 'fileFormatError';
+  if (file.size > MAX_REQUIREMENT_FILE_MB * 1024 * 1024) return 'fileSizeError';
+  return null;
+}
+
 interface GrantRequirementsCardProps {
   grantId: string;
   data: GrantRequirementsData | null;
@@ -34,6 +45,29 @@ export function GrantRequirementsCard({ grantId, data, onChanged }: GrantRequire
     setError(null);
     try {
       const response = await grantApi.updateRequirement(grantId, reqId, { completed });
+      if (!response.success) {
+        setError(response.error || t('errorUpdatingRequirement'));
+        return;
+      }
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('errorUpdatingRequirement'));
+    } finally {
+      setPendingId(null);
+    }
+  };
+
+  const handleFile = async (reqId: string, file: File | undefined) => {
+    if (!file) return;
+    const invalid = requirementFileError(file);
+    if (invalid) {
+      setError(t(invalid, { max: MAX_REQUIREMENT_FILE_MB, formats: ALLOWED_REQUIREMENT_EXTENSIONS.join(', ').toUpperCase() }));
+      return;
+    }
+    setPendingId(reqId);
+    setError(null);
+    try {
+      const response = await grantApi.updateRequirement(grantId, reqId, { file });
       if (!response.success) {
         setError(response.error || t('errorUpdatingRequirement'));
         return;
@@ -124,10 +158,25 @@ export function GrantRequirementsCard({ grantId, data, onChanged }: GrantRequire
                   {req.description && <p className="text-sm text-muted-foreground">{req.description}</p>}
                   {req.file_name && <p className="text-xs text-muted-foreground">{req.file_name}</p>}
                 </label>
+                <input
+                  type="file"
+                  aria-label={`${t('attachFile')}: ${req.title}`}
+                  accept={ALLOWED_REQUIREMENT_EXTENSIONS.map((e) => `.${e}`).join(',')}
+                  disabled={pendingId === req.id}
+                  onChange={(e) => {
+                    handleFile(req.id, e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                  className="max-w-48 text-xs"
+                />
               </li>
             ))}
           </ul>
         )}
+
+        <p className="text-xs text-muted-foreground">
+          {t('fileHint', { max: MAX_REQUIREMENT_FILE_MB, formats: ALLOWED_REQUIREMENT_EXTENSIONS.join(', ').toUpperCase() })}
+        </p>
 
         <form onSubmit={handleAdd} className="flex flex-wrap items-center gap-2">
           <Input

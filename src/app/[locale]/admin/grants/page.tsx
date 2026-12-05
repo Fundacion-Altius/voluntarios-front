@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Plus, Search, Filter, Eye, Edit, Trash2, RefreshCw } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { useGrants } from './useGrants';
+import { AccessGate } from '@/components/admin/AccessGate';
 import { GRANT_STATUSES, STATUS_LABELS, type GrantStatus, type GrantType } from '@/types/grant';
 import { GrantPipelineView } from './GrantPipelineView';
 import { GrantStatsWidget } from './GrantStatsWidget';
@@ -25,6 +26,7 @@ export default function GrantsPage() {
     grants,
     isLoading,
     error,
+    access,
     filters,
     pipelineStats,
     fundingDiversification,
@@ -98,6 +100,8 @@ export default function GrantsPage() {
   if (!isAuthenticated) {
     return <div>{tCommon('notAuthenticated')}</div>;
   }
+
+  if (access) return <AccessGate status={access} />;
 
   return (
     <div className="space-y-6">
