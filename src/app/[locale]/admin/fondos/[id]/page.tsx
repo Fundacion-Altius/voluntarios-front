@@ -1,5 +1,6 @@
 'use client';
 
+import { AccessGate, accessStatusOf, type AccessStatus } from '@/components/admin/AccessGate';
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/app/auth/useAuth';
@@ -35,6 +36,7 @@ export default function FondoDetallePage() {
   const [opportunity, setOpportunity] = useState<FundOpportunity | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [access, setAccess] = useState<AccessStatus | null>(null);
   const [applySuccess, setApplySuccess] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
 
@@ -50,7 +52,10 @@ export default function FondoDetallePage() {
       .getById(id)
       .then((result) => {
         if (result.success) setOpportunity(result.data);
-        else setError(result.error);
+        else {
+          setAccess(accessStatusOf(result));
+          setError(result.error);
+        }
       })
       .catch((e: any) => setError(e.message))
       .finally(() => setIsLoading(false));
@@ -94,6 +99,8 @@ export default function FondoDetallePage() {
   }
 
   if (!isAuthenticated) return null;
+
+  if (access) return <AccessGate status={access} />;
 
   if (error) {
     return (
