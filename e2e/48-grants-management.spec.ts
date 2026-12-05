@@ -89,7 +89,7 @@ test.describe('Grant management (kl-e-021)', () => {
     await stubFunds(page, 'fuente no disponible');
     await page.goto('/es/admin/fondos');
     await page.getByRole('button', { name: 'Sincronizar convocatorias' }).click();
-    await expect(page.getByRole('alert')).toContainText('fuente no disponible');
+    await expect(page.getByRole('alert').filter({ hasText: 'Aviso de sincronización' })).toContainText('fuente no disponible');
     await expect(page.getByText('Acción comunitaria Madrid')).toBeVisible();
   });
 
