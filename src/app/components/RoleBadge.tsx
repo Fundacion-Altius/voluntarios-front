@@ -8,12 +8,14 @@ interface RoleBadgeProps {
 const roleVariants: Record<string, 'destructive' | 'default' | 'secondary'> = {
   admin: 'destructive',
   nave: 'default',
+  teacher: 'default',
   general: 'secondary',
 };
 
 const roleLabels: Record<string, string> = {
   admin: 'Administrador',
   nave: 'Nave',
+  teacher: 'Teacher',
   general: 'General',
 };
 

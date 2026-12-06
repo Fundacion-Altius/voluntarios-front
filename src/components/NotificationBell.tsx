@@ -52,6 +52,14 @@ function resolveNotificationTarget(n: NotificationItem, role: string | undefined
     const roomId = readMetadata(n)?.roomId;
     if (roomId) return `/portal/sala/${roomId}`;
   }
+  if (n.type === 'course_ta_feedback_saved') {
+    const meta = readMetadata(n);
+    const courseId = meta?.courseId;
+    const submissionId = meta?.submissionId;
+    if (courseId && submissionId) {
+      return `/admin/cursos/${String(courseId)}/entregas/${String(submissionId)}`;
+    }
+  }
   return null;
 }
 

@@ -10,6 +10,7 @@ import { buildTrendsMap, ImpactKpiGrid } from "@/modules/impact/components/Impac
 import { currentMonthPeriod, useImpactKpis } from "@/modules/impact/hooks/useImpactKpis";
 import { useImpactTenantConfig } from "@/modules/impact/hooks/useImpactTenantConfig";
 import { COORDINATOR_KPI_ORDER, type ImpactKpiKey } from "@/modules/impact/types";
+import { staffLandingPath } from "@/lib/staffLanding";
 import { AutomationWorkloadWidget } from "./components/AutomationWorkloadWidget";
 import { ContractsByLugarChart } from "./components/ContractsByLugarChart";
 import { ContractsByMonthChart } from "./components/ContractsByMonthChart";
@@ -105,8 +106,8 @@ export default function AdminDashboardPage() {
   });
 
   useEffect(() => {
-    if (!authLoading && isAuthenticated && user && (user as any).role !== "admin") {
-      router.replace("/admin/contratos");
+    if (!authLoading && isAuthenticated && user && (user as { role?: string }).role !== "admin") {
+      router.replace(staffLandingPath((user as { role?: string }).role));
     }
   }, [authLoading, isAuthenticated, user, router]);
 

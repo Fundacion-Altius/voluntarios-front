@@ -125,13 +125,38 @@ describe('LoginPage', () => {
       render(<TestProviders><LoginPage /></TestProviders>);
       const logo = screen.getByAltText('logo');
       expect(logo).toBeInTheDocument();
-      // Next.js Image component transforms the src, so just check it contains logo.png
-      expect(logo.getAttribute('src')).toContain('logo.png');
+      // Host mock is shiftcitizen.localhost — SSR seed + preserved client slug (no Altius flash).
+      expect(logo.getAttribute('src')).toContain('shiftcitizen');
+      expect(logo.getAttribute('src')).not.toContain('logo.png');
+    });
+
+    it('renders Klaruk wordmark when LoginForm has no SSR slug', () => {
+      render(<TestProviders><LoginForm hasGoogle={false} hasAzure={false} /></TestProviders>);
+      const logo = screen.getByAltText('logo');
+      expect(logo.getAttribute('src')).toContain('klaruk/wordmark');
+      expect(logo.getAttribute('src')).not.toContain('logo.png');
+    });
+
+    it('uses ShiftCitizen mark when SSR seeds initialTenantSlug', () => {
+      render(
+        <TestProviders>
+          <LoginForm
+            hasGoogle={false}
+            hasAzure={false}
+            initialOrgName="ShiftCitizen"
+            initialTenantSlug="shiftcitizen"
+          />
+        </TestProviders>,
+      );
+      const logo = screen.getByAltText('logo');
+      expect(logo.getAttribute('src')).toContain('shiftcitizen');
+      expect(logo.getAttribute('src')).not.toContain('logo.png');
+      expect(screen.getByText('Accede con tu cuenta de ShiftCitizen')).toBeInTheDocument();
     });
 
     it('renders card component', () => {
       render(<TestProviders><LoginPage /></TestProviders>);
-      expect(screen.getByText('Accede con tu cuenta de Fundación Altius')).toBeInTheDocument();
+      expect(screen.getByText('Accede con tu cuenta de ShiftCitizen')).toBeInTheDocument();
     });
 
     it('renders divider with "O" text', () => {
