@@ -14,7 +14,9 @@ async function proxy(request: NextRequest) {
   // Node fetch decompresses the upstream body; never ask for (or advertise) compression.
   headers.set('accept-encoding', 'identity');
   if (incomingHost) {
+    // x-original-host survives Vercel overwriting x-forwarded-host on the API project.
     headers.set('x-forwarded-host', incomingHost);
+    headers.set('x-original-host', incomingHost);
   }
 
   // When the browser session is on a tenant host but the in-memory Bearer is

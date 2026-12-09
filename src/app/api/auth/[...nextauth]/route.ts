@@ -49,7 +49,9 @@ async function loginWithBackend(credentials: NonNullable<Credentials>, req: any)
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(forwardedHost ? { 'X-Forwarded-Host': forwardedHost } : {}),
+      ...(forwardedHost
+        ? { 'X-Forwarded-Host': forwardedHost, 'X-Original-Host': forwardedHost }
+        : {}),
     },
     body: JSON.stringify({ email: credentials.email, password: credentials.password }),
     credentials: 'include',
