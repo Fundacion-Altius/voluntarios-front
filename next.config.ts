@@ -25,6 +25,7 @@ const nextConfig: NextConfig = {
   // assetPrefix: process.env.NODE_ENV === "production" ? "/voluntarios" : "",
   async rewrites() {
     return [
+      { source: "/loading", destination: "/loading.html" },
       {
         source: "/api/:path*",
         // destination: "http://localhost:3001/api/:path*",
