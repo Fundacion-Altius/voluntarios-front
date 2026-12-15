@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voluntarios — iniciando</title>
+<style>
+  :root{color-scheme:light dark;font-family:system-ui,sans-serif}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:Canvas;color:CanvasText}
+  main{max-width:28rem;padding:1.5rem;text-align:center}
+  img{width:72px;height:auto}
+  h1{font-size:1.25rem;margin:1rem 0 .5rem}
+  p{font-size:1rem;line-height:1.5}
+  ul{list-style:none;padding:0;margin:1.25rem 0;text-align:left}
+  li{display:flex;gap:.6rem;align-items:center;padding:.4rem 0;font-size:1rem}
+  .dot{width:.9rem;height:.9rem;border-radius:50%;border:2px solid currentColor;flex:none}
+  .wait .dot{border-top-color:transparent;animation:spin 1s linear infinite}
+  .ok .dot{background:currentColor}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.wait .dot{animation:none}}
+  @media (prefers-contrast:more){.dot{border-width:3px}}
+  button{font:inherit;padding:.6rem 1rem;min-height:44px}
+</style>
+</head>
+<body>
+<main>
+  <img src="logo.png" alt="" width="72" height="72">
+  <h1>Estamos despertando el servicio</h1>
+  <p>Puede tardar hasta un minuto. Entrarás solo cuando todo esté listo.</p>
+  <ul aria-live="polite">
+    <li id="front" class="wait"><span class="dot"></span><span>Aplicación (front)</span></li>
+    <li id="back" class="wait"><span class="dot"></span><span>Servidor (back)</span></li>
+  </ul>
+  <noscript><p><a href="https://voluntarios-front.onrender.com/">Abrir la aplicación</a></p></noscript>
+  <button id="retry" hidden>Reintentar</button>
+</main>
+<script>
+const FRONT = "https://voluntarios-front.onrender.com";
+const BACK = "https://voluntarios-back.onrender.com";
+const MAX_DELAY = 8000;
+const done = { front: false, back: false };
+
+async function ping(url) {
+  try {
+    const r = await fetch(url + "/api/health", { cache: "no-store", headers: { Accept: "application/json" } });
+    if (!r.ok) return false;
+    const d = await r.json();
+    return d.status === "ok";
+  } catch { return false; }
+}
+
+function mark(key) {
+  done[key] = true;
+  document.getElementById(key).className = "ok";
+  if (done.front && done.back) location.replace(FRONT + "/");
+}
+
+// Both requests start at the same time, so both servers wake in parallel.
+function watch(key, url) {
+  let delay = 1500;
+  (async function attempt() {
+    if (await ping(url)) return mark(key);
+    delay = Math.min(delay * 1.6, MAX_DELAY);
+    setTimeout(attempt, delay);
+  })();
+}
+
+watch("front", FRONT);
+watch("back", BACK);
+</script>
+</body>
+</html>
